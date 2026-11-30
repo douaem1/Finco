@@ -4,11 +4,13 @@ import {
   listerFournisseurs, creerFournisseur, modifierFournisseur, supprimerFournisseur,
   listerClients, creerClient, modifierClient, supprimerClient,
 } from '../services/tiersApi';
+import { listerBanques } from '../services/referentielApi';
 import { erreursParChamp, messageErreur } from '../services/api';
 import PageHeader from '../components/ui/PageHeader';
 import AsyncState from '../components/ui/AsyncState';
 import DataTable, { MenuActionsLigne, BasculeDensite, MenuColonnes } from '../components/ui/DataTable';
 import SearchToolbar from '../components/ui/SearchToolbar';
+import StatusBadge from '../components/ui/StatusBadge';
 import Amount from '../components/ui/Amount';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
@@ -23,6 +25,36 @@ const ONGLETS = [
   ['clients', 'Clients'],
 ];
 
+const RIB_LONGUEUR = 24;
+
+/** Ne garde que les chiffres du RIB, sur 24 au maximum (lettres refusées, collage inclus). */
+function chiffresRib(valeur) {
+  return String(valeur ?? '').replace(/\D/g, '').slice(0, RIB_LONGUEUR);
+}
+
+/** Affiche le RIB par groupes de 3 : « 011 780 000 012 345 678 901 234 ». */
+function formaterRib(chiffres) {
+  return chiffres.replace(/(\d{3})(?=\d)/g, '$1 ');
+}
+
+/**
+ * Clé RIB (2 derniers chiffres) recalculée avec la même formule modulo 97 que le
+ * serveur : reste = (N × 100) mod 97, clé = reste === 0 ? 97 : 97 − reste.
+ * Renvoie true/false si le RIB fait 24 chiffres, null sinon (indéterminé).
+ */
+function cleRibValide(chiffres) {
+  if (chiffres.length !== RIB_LONGUEUR) return null;
+  try {
+    const corps = BigInt(chiffres.slice(0, 22));
+    const cleSaisie = chiffres.slice(22, 24);
+    const reste = (corps * 100n) % 97n;
+    const cle = reste === 0n ? 97n : 97n - reste;
+    return String(cle).padStart(2, '0') === cleSaisie;
+  } catch {
+    return null;
+  }
+}
+
 export default function Tiers() {
   const { utilisateur } = useAuth();
   const { showToast } = useToast();
@@ -31,6 +63,7 @@ export default function Tiers() {
   // Données
   const [fournisseurs, setFournisseurs] = useState([]);
   const [clients, setClients] = useState([]);
+  const [banques, setBanques] = useState({});
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
   const [recherche, setRecherche] = useState('');
@@ -55,6 +88,15 @@ export default function Tiers() {
 
   useEffect(() => {
     chargerDonnees();
+  }, []);
+
+  // Référentiel des banques : chargé une seule fois, en échec silencieux (aide à la saisie).
+  useEffect(() => {
+    let actif = true;
+    listerBanques()
+      .then((liste) => { if (actif) setBanques(liste || {}); })
+      .catch(() => { /* indicateur simplement indisponible */ });
+    return () => { actif = false; };
   }, []);
 
   async function chargerDonnees() {
@@ -88,7 +130,7 @@ export default function Tiers() {
       ice: item.ice || '',
       email: item.email || '',
       telephone: item.telephone || '',
-      rib: item.rib || '',
+      rib: chiffresRib(item.rib),
       plafondCredit: item.plafondCredit !== undefined ? String(item.plafondCredit) : '0.00',
     });
     setErreursChamps({});
@@ -122,8 +164,8 @@ export default function Tiers() {
       }
     }
 
-    if (estFournisseurs && formulaire.rib && formulaire.rib.trim()) {
-      if (!/^[0-9]{24}$/.test(formulaire.rib.replace(/[\s.-]/g, ''))) {
+    if (estFournisseurs && formulaire.rib) {
+      if (chiffresRib(formulaire.rib).length !== RIB_LONGUEUR) {
         errs.rib = 'Le RIB doit comporter exactement 24 chiffres.';
       }
     }
@@ -155,7 +197,7 @@ export default function Tiers() {
           ice: formulaire.ice.trim() || null,
           email: formulaire.email.trim() || null,
           telephone: formulaire.telephone.trim() || null,
-          rib: formulaire.rib.trim() || null,
+          rib: chiffresRib(formulaire.rib) || null,
         };
 
         if (elementEnCours) {
@@ -231,6 +273,12 @@ export default function Tiers() {
     });
   }, [listeActive, filtre]);
 
+  // Aide à la saisie RIB : chiffres retenus, code banque et validité de la clé.
+  const ribChiffres = chiffresRib(formulaire.rib);
+  const codeBanque = ribChiffres.slice(0, 3);
+  const nomBanque = codeBanque.length === 3 ? banques[codeBanque] : undefined;
+  const cleValide = cleRibValide(ribChiffres);
+
   const colonnes = [
     {
       key: 'nom',
@@ -245,7 +293,7 @@ export default function Tiers() {
     { key: 'email', label: 'Email', priorite: 2, render: (item) => item.email || '—' },
     { key: 'telephone', label: 'Téléphone', nowrap: true, priorite: 3, render: (item) => item.telephone || '—' },
     estFournisseurs
-      ? { key: 'rib', label: 'RIB bancaire', nowrap: true, priorite: 2, render: (item) => (item.rib ? <span className="badge-rib">{item.rib}</span> : '—') }
+      ? { key: 'rib', label: 'RIB bancaire', nowrap: true, priorite: 2, render: (item) => (item.rib ? <span className="badge-rib">{formaterRib(chiffresRib(item.rib))}</span> : '—') }
       : { key: 'plafondCredit', label: 'Plafond crédit (MAD)', numeric: true, nowrap: true, priorite: 2, render: (item) => <Amount value={item.plafondCredit} /> },
     ...(peutModifier ? [{
       key: 'actions',
@@ -404,19 +452,35 @@ export default function Tiers() {
               id="tiers-rib"
               label="Relevé d'Identité Bancaire (RIB - 24 chiffres)"
               error={erreursChamps.rib}
-              hint="Compte bancaire marocain à 24 chiffres."
+              hint="Chiffres uniquement — 3 premiers = code banque, 2 derniers = clé."
             >
               {(p) => (
-                <input
-                  className="input"
-                  type="text"
-                  value={formulaire.rib}
-                  onChange={(e) => setFormulaire({ ...formulaire, rib: e.target.value })}
-                  placeholder="Ex. 011780000012345678901234"
-                  inputMode="numeric"
-                  maxLength={30}
-                  {...p}
-                />
+                <>
+                  <input
+                    className="input"
+                    type="text"
+                    value={formaterRib(ribChiffres)}
+                    onChange={(e) => setFormulaire({ ...formulaire, rib: chiffresRib(e.target.value) })}
+                    placeholder="Ex. 011 780 000 012 345 678 901 234"
+                    inputMode="numeric"
+                    maxLength={31}
+                    {...p}
+                  />
+                  {(codeBanque.length === 3 || ribChiffres.length === RIB_LONGUEUR) && (
+                    <div className="rib-infos">
+                      {codeBanque.length === 3 && (
+                        <span className="ui-field-hint">
+                          Banque : <strong>{nomBanque || `code ${codeBanque} inconnu`}</strong>
+                        </span>
+                      )}
+                      {ribChiffres.length === RIB_LONGUEUR && (
+                        cleValide
+                          ? <StatusBadge status="VALIDEE" label="Clé valide" />
+                          : <StatusBadge status="BROUILLON" label="Clé à vérifier" />
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </Field>
           ) : (

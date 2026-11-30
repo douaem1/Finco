@@ -70,7 +70,7 @@ final class ReglesTiers {
     }
 
     static String rib(String rib) {
-        String chiffres = sansSeparateurs(rib);
+        String chiffres = ReglesRib.normaliser(rib);
         if (chiffres == null) return null;
         if (!chiffres.matches("^[0-9]{24}$")) {
             throw new RegleMetierException("rib", "Le RIB doit comporter exactement 24 chiffres.");

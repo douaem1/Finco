@@ -15,11 +15,18 @@ import java.time.LocalDate;
 public interface PaiementRepository extends JpaRepository<Paiement, Long> {
     List<Paiement> findAllByOrderByDatePaiementDescIdDesc();
 
+    /** Brouillons non soumis : ni validés, ni rejetés, et jamais soumis à la direction. */
+    List<Paiement> findByDateSoumissionIsNullAndValideParIsNullAndRejeteParIsNullOrderByDatePaiementDescIdDesc();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Paiement p where p.id = :id")
     Optional<Paiement> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("select coalesce(sum(p.montant), 0) from Paiement p where p.datePaiement between :debut and :fin")
+    @Query("""
+            select coalesce(sum(p.montant), 0) from Paiement p
+            where p.datePaiement between :debut and :fin
+              and p.dateSoumission is not null
+            """)
     java.math.BigDecimal totalEntre(@Param("debut") LocalDate debut, @Param("fin") LocalDate fin);
 
     @Query("""
@@ -27,6 +34,7 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
                    coalesce(sum(case when f.type = com.finco.entity.enums.TypeFacture.ACHAT then a.montantAffecte else 0 end), 0)
             from AllocationPaiement a join a.paiement p join a.facture f
             where p.datePaiement between :debut and :fin
+              and p.dateSoumission is not null
             """)
     Object[] totauxRecettesDepenses(@Param("debut") LocalDate debut, @Param("fin") LocalDate fin);
 
@@ -38,6 +46,7 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
             JOIN paiement p ON p.id = a.paiement_id
             JOIN facture f ON f.id = a.facture_id
             WHERE p.date_paiement BETWEEN :debut AND :fin
+              AND p.date_soumission IS NOT NULL
             GROUP BY MONTH(p.date_paiement)
             ORDER BY MONTH(p.date_paiement)
             """, nativeQuery = true)

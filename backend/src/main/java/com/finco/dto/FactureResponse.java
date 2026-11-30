@@ -8,7 +8,9 @@ import java.time.LocalDate;
 public record FactureResponse(
         Long id,
         String numero,
+        String numeroFournisseur,
         LocalDate dateFacture,
+        LocalDate dateEcheance,
         String type,
         BigDecimal montantHT,
         BigDecimal tauxTVA,
@@ -22,7 +24,9 @@ public record FactureResponse(
         return new FactureResponse(
                 facture.getId(),
                 facture.getNumero(),
+                facture.getNumeroFournisseur(),
                 facture.getDateFacture(),
+                facture.getDateEcheance(),
                 facture.getType().name(),
                 facture.getMontantHT(),
                 facture.getTauxTVA(),

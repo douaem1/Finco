@@ -27,6 +27,14 @@ function aujourdhui() {
   return new Date().toLocaleDateString('sv-SE');
 }
 
+/** Décale une date ISO (AAAA-MM-JJ) de n jours et renvoie une date ISO. */
+function ajouterJours(iso, jours) {
+  if (!iso) return '';
+  const date = new Date(`${iso}T00:00:00`);
+  date.setDate(date.getDate() + jours);
+  return date.toLocaleDateString('sv-SE');
+}
+
 const ONGLETS = [
   ['TOUTES', 'Toutes'],
   ['BROUILLON', 'Brouillon'],
@@ -49,7 +57,13 @@ export default function Factures() {
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
   const [factureEnCours, setFactureEnCours] = useState(null);
   const [formulaire, setFormulaire] = useState({
-    type: 'ACHAT', numero: '', dateFacture: aujourdhui(), montantHT: '', tauxTVA: '20', tiersId: '',
+    type: 'ACHAT',
+    numeroFournisseur: '',
+    dateFacture: aujourdhui(),
+    dateEcheance: ajouterJours(aujourdhui(), 30),
+    montantHT: '',
+    tauxTVA: '20',
+    tiersId: '',
   });
   const [factureAValider, setFactureAValider] = useState(null);
   const [centreCoutId, setCentreCoutId] = useState('');
@@ -99,7 +113,8 @@ export default function Factures() {
     const filtre = recherche.trim().toLowerCase();
     return factures.filter((f) => (onglet === 'TOUTES' || f.statut === onglet)
       && (!filtre
-        || f.numero.toLowerCase().includes(filtre)
+        || (f.numero || '').toLowerCase().includes(filtre)
+        || (f.numeroFournisseur || '').toLowerCase().includes(filtre)
         || f.tiersNom.toLowerCase().includes(filtre)
         || f.type.toLowerCase().includes(filtre)));
   }, [factures, recherche, onglet]);
@@ -112,7 +127,15 @@ export default function Factures() {
 
   function ouvrirCreation() {
     setFactureEnCours(null);
-    setFormulaire({ type: 'ACHAT', numero: '', dateFacture: aujourdhui(), montantHT: '', tauxTVA: '20', tiersId: '' });
+    setFormulaire({
+      type: 'ACHAT',
+      numeroFournisseur: '',
+      dateFacture: aujourdhui(),
+      dateEcheance: ajouterJours(aujourdhui(), 30),
+      montantHT: '',
+      tauxTVA: '20',
+      tiersId: '',
+    });
     setErreurModale('');
     setFormulaireOuvert(true);
   }
@@ -121,8 +144,9 @@ export default function Factures() {
     setFactureEnCours(facture);
     setFormulaire({
       type: facture.type,
-      numero: facture.numero,
+      numeroFournisseur: facture.numeroFournisseur || '',
       dateFacture: facture.dateFacture,
+      dateEcheance: facture.dateEcheance || '',
       montantHT: String(facture.montantHT),
       tauxTVA: String(facture.tauxTVA),
       tiersId: String(facture.tiersId),
@@ -135,7 +159,7 @@ export default function Factures() {
     e.preventDefault();
     const ht = Number(formulaire.montantHT);
     const tva = Number(formulaire.tauxTVA);
-    if (!formulaire.numero.trim() || !formulaire.dateFacture || !formulaire.tiersId
+    if (!formulaire.dateFacture || !formulaire.tiersId
       || !Number.isFinite(ht) || ht <= 0 || !Number.isFinite(tva) || tva < 0 || tva > 100) {
       setErreurModale('Complétez les champs requis avec un montant HT positif et un taux de TVA entre 0 et 100.');
       return;
@@ -144,13 +168,17 @@ export default function Factures() {
     setErreurModale('');
     try {
       const payload = {
-        numero: formulaire.numero.trim(),
         dateFacture: formulaire.dateFacture,
         type: formulaire.type,
         montantHT: ht,
         tauxTVA: tva,
         tiersId: Number(formulaire.tiersId),
       };
+      // Le numéro interne est généré par le serveur ; seul l'achat porte un n° fournisseur et une échéance.
+      if (formulaire.type === 'ACHAT') {
+        payload.numeroFournisseur = formulaire.numeroFournisseur.trim() || null;
+        payload.dateEcheance = formulaire.dateEcheance || null;
+      }
       if (factureEnCours) {
         const maj = await modifierFacture(factureEnCours.id, payload);
         setFactures((precedentes) => precedentes.map((f) => f.id === maj.id ? maj : f));
@@ -203,12 +231,14 @@ export default function Factures() {
   const colonnes = [
     {
       key: 'numero',
-      label: 'N°',
+      label: 'N° interne',
       sortable: true,
-      cell: (f) => ({ principal: <strong>{f.numero}</strong>, secondaire: f.tiersNom }),
+      cell: (f) => ({ principal: <strong>{f.numero || '—'}</strong>, secondaire: f.tiersNom }),
     },
+    { key: 'numeroFournisseur', label: 'N° fournisseur', nowrap: true, priorite: 3, render: (f) => (f.type === 'ACHAT' ? (f.numeroFournisseur || '—') : '—') },
     { key: 'type', label: 'Type', render: (f) => (f.type === 'ACHAT' ? 'Achat' : 'Vente') },
-    { key: 'dateFacture', label: 'Échéance', sortable: true, nowrap: true, render: (f) => dateFr(f.dateFacture) },
+    { key: 'dateFacture', label: 'Date facture', sortable: true, nowrap: true, render: (f) => dateFr(f.dateFacture) },
+    { key: 'dateEcheance', label: 'Échéance', sortable: true, nowrap: true, priorite: 2, render: (f) => (f.dateEcheance ? dateFr(f.dateEcheance) : '—') },
     { key: 'montantHT', label: 'HT', numeric: true, nowrap: true, priorite: 2, render: (f) => <Amount value={f.montantHT} /> },
     { key: 'montantTVA', label: 'TVA', numeric: true, nowrap: true, priorite: 2, render: (f) => <Amount value={Number(f.montantTTC) - Number(f.montantHT)} /> },
     { key: 'montantTTC', label: 'TTC', numeric: true, nowrap: true, render: (f) => <strong><Amount value={f.montantTTC} /></strong> },
@@ -295,17 +325,46 @@ export default function Factures() {
           <Field id="facture-type" label="Type de facture">
             {(p) => (
               <select className="input" value={formulaire.type} disabled={Boolean(factureEnCours)}
-                onChange={(e) => setFormulaire({ ...formulaire, type: e.target.value, tiersId: '' })} {...p}>
+                onChange={(e) => {
+                  const type = e.target.value;
+                  setFormulaire((precedent) => ({
+                    ...precedent,
+                    type,
+                    tiersId: '',
+                    ...(type === 'ACHAT'
+                      ? { dateEcheance: precedent.dateEcheance || ajouterJours(precedent.dateFacture, 30) }
+                      : { numeroFournisseur: '', dateEcheance: '' }),
+                  }));
+                }} {...p}>
                 <option value="ACHAT">Achat fournisseur</option><option value="VENTE">Vente client</option>
               </select>
             )}
           </Field>
-          <Field id="facture-numero" label="Numéro" required>
-            {(p) => <input className="input" maxLength={30} value={formulaire.numero} onChange={(e) => setFormulaire({ ...formulaire, numero: e.target.value })} {...p} />}
-          </Field>
+          {formulaire.type === 'ACHAT' && (
+            <Field id="facture-numero-fournisseur" label="Numéro de la facture fournisseur"
+              hint="Référence figurant sur la facture reçue du fournisseur.">
+              {(p) => <input className="input" maxLength={50} value={formulaire.numeroFournisseur} onChange={(e) => setFormulaire({ ...formulaire, numeroFournisseur: e.target.value })} {...p} />}
+            </Field>
+          )}
           <Field id="facture-date" label="Date de facture" required>
-            {(p) => <input className="input" type="date" max={aujourdhui()} value={formulaire.dateFacture} onChange={(e) => setFormulaire({ ...formulaire, dateFacture: e.target.value })} {...p} />}
+            {(p) => (
+              <input className="input" type="date" max={aujourdhui()} value={formulaire.dateFacture}
+                onChange={(e) => {
+                  const dateFacture = e.target.value;
+                  setFormulaire((precedent) => ({
+                    ...precedent,
+                    dateFacture,
+                    ...(precedent.type === 'ACHAT' ? { dateEcheance: ajouterJours(dateFacture, 30) } : {}),
+                  }));
+                }} {...p} />
+            )}
           </Field>
+          {formulaire.type === 'ACHAT' && (
+            <Field id="facture-echeance" label="Échéance"
+              hint="Facultatif — pré-remplie à 30 jours après la date de facture.">
+              {(p) => <input className="input" type="date" value={formulaire.dateEcheance} onChange={(e) => setFormulaire({ ...formulaire, dateEcheance: e.target.value })} {...p} />}
+            </Field>
+          )}
           <Combobox
             id="facture-tiers"
             label={formulaire.type === 'ACHAT' ? 'Fournisseur' : 'Client'}

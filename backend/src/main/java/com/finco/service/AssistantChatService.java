@@ -40,7 +40,7 @@ public class AssistantChatService {
 
     public AssistantChatService(RestClient.Builder restClientBuilder,
                                @Value("${app.chatbot.gemini.api-key:}") String apiKey,
-                               @Value("${app.chatbot.gemini.model:gemini-3.8-flash}") String model) {
+                               @Value("${app.chatbot.gemini.model:gemini-3.5-flash-lite}") String model) {
         this.restClientBuilder = restClientBuilder;
         this.apiKey = apiKey;
         this.model = model;
@@ -74,7 +74,8 @@ public class AssistantChatService {
                     .body(JsonNode.class);
             return extraireReponse(response);
         } catch (RestClientResponseException e) {
-            log.error("Gemini a répondu avec le statut HTTP {}.", e.getStatusCode());
+            log.error("Gemini a répondu avec le statut HTTP {} : {}",
+                    e.getStatusCode(), e.getResponseBodyAsString());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "L’assistant IA est temporairement indisponible.");
         } catch (RestClientException e) {

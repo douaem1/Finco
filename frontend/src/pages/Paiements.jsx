@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { enregistrerPaiement, listerPaiements } from '../services/paiementApi';
+import {
+  enregistrerPaiement, listerBrouillons, listerPaiements, modifierPaiement,
+  soumettrePaiement, supprimerPaiement,
+} from '../services/paiementApi';
 import { listerFactures } from '../services/factureApi';
 import { messageErreur } from '../services/api';
 import { dateFr, montant } from '../utils/format';
 import PageHeader from '../components/ui/PageHeader';
 import AsyncState from '../components/ui/AsyncState';
-import DataTable from '../components/ui/DataTable';
+import DataTable, { MenuActionsLigne } from '../components/ui/DataTable';
 import Amount from '../components/ui/Amount';
 import StatusBadge from '../components/ui/StatusBadge';
 import Field from '../components/ui/Field';
 import Combobox from '../components/ui/Combobox';
 import Button from '../components/ui/Button';
 import CrudModal from '../components/ui/CrudModal';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExportButton from '../components/ui/ExportButton';
 import Tooltip from '../components/ui/Tooltip';
 import MessageErreur from '../components/MessageErreur';
@@ -23,6 +27,11 @@ const MODES = [
 ];
 
 const MAX_FACTURES_VISIBLES = 2;
+
+const ONGLETS = [
+  ['brouillons', 'À finaliser (brouillons)'],
+  ['attente', 'En attente de validation'],
+];
 
 /** Factures affectées en puces ; au-delà de deux, une puce « +N » porte l'infobulle. */
 function ChipsFactures({ factures, vide = '—' }) {
@@ -47,24 +56,31 @@ function aujourdhui() {
 
 export default function Paiements() {
   const { showToast } = useToast();
-  const [paiements, setPaiements] = useState([]);
+  const [paiements, setPaiements] = useState([]); // tous les paiements (calcul des montants déjà affectés)
+  const [brouillons, setBrouillons] = useState([]);
   const [factures, setFactures] = useState([]);
   const [chargement, setChargement] = useState(true);
-  const [action, setAction] = useState(false);
+  const [action, setAction] = useState(null);
   const [erreur, setErreur] = useState('');
+  const [onglet, setOnglet] = useState('brouillons');
   const [modaleOuverte, setModaleOuverte] = useState(false);
+  const [paiementEnCours, setPaiementEnCours] = useState(null); // null = création
   const [datePaiement, setDatePaiement] = useState(aujourdhui());
   const [mode, setMode] = useState('VIREMENT');
   const [allocations, setAllocations] = useState([{ factureId: '', montantAffecte: '' }]);
   const [erreurModale, setErreurModale] = useState('');
+  const [paiementASupprimer, setPaiementASupprimer] = useState(null);
 
   async function chargerDonnees() {
     setChargement(true);
     setErreur('');
     try {
-      const [p, f] = await Promise.all([listerPaiements(), listerFactures()]);
-      setPaiements(p);
-      setFactures(f);
+      const [tous, brouillonsRecus, facturesRecues] = await Promise.all([
+        listerPaiements(), listerBrouillons(), listerFactures(),
+      ]);
+      setPaiements(tous);
+      setBrouillons(brouillonsRecus);
+      setFactures(facturesRecues);
     } catch (e) {
       setErreur(messageErreur(e));
     } finally {
@@ -74,13 +90,37 @@ export default function Paiements() {
 
   useEffect(() => { chargerDonnees(); }, []);
 
-  function montantDejaAffecte(factureId) {
-    return paiements.reduce((total, paiement) => total + (paiement.factures || [])
-      .filter((f) => f.id === factureId)
-      .reduce((sousTotal, f) => sousTotal + Number(f.montantAffecte), 0), 0);
+  // Paiements soumis à la direction, non encore tranchés.
+  const enAttente = useMemo(
+    () => paiements.filter((p) => !p.valide && !p.rejete && p.dateSoumission != null),
+    [paiements],
+  );
+
+  function montantDejaAffecte(factureId, exclureId = null) {
+    return paiements.reduce((total, paiement) => {
+      if (exclureId != null && paiement.id === exclureId) return total;
+      return total + (paiement.factures || [])
+        .filter((f) => String(f.id) === String(factureId))
+        .reduce((sousTotal, f) => sousTotal + Number(f.montantAffecte), 0);
+    }, 0);
   }
 
-  const facturesReglables = useMemo(() => factures.filter((f) => f.statut === 'VALIDEE'), [factures]);
+  // RG11 : un brouillon ne regroupe que des factures d'achat validées et échues.
+  const facturesReglables = useMemo(
+    () => factures.filter((f) => f.type === 'ACHAT' && f.statut === 'VALIDEE'
+      && (!f.dateEcheance || f.dateEcheance <= aujourdhui())),
+    [factures],
+  );
+
+  // Options proposées : le périmètre RG11 + les factures déjà affectées au brouillon édité.
+  const facturesProposees = useMemo(() => {
+    const dejaLa = new Set(facturesReglables.map((f) => String(f.id)));
+    const referencees = (paiementEnCours?.factures || [])
+      .map((a) => factures.find((f) => String(f.id) === String(a.id)))
+      .filter((f) => f && !dejaLa.has(String(f.id)));
+    return [...facturesReglables, ...referencees];
+  }, [facturesReglables, factures, paiementEnCours]);
+
   const totalSaisi = allocations.reduce((total, a) => total + (Number(a.montantAffecte) || 0), 0);
 
   function modifierAllocation(index, champ, valeur) {
@@ -88,9 +128,22 @@ export default function Paiements() {
   }
 
   function ouvrirCreation() {
+    setPaiementEnCours(null);
     setDatePaiement(aujourdhui());
     setMode('VIREMENT');
     setAllocations([{ factureId: '', montantAffecte: '' }]);
+    setErreurModale('');
+    setModaleOuverte(true);
+  }
+
+  function ouvrirModification(paiement) {
+    setPaiementEnCours(paiement);
+    setDatePaiement(paiement.datePaiement || aujourdhui());
+    setMode(paiement.mode || 'VIREMENT');
+    const lignes = (paiement.factures || []).map((f) => ({
+      factureId: String(f.id), montantAffecte: String(f.montantAffecte),
+    }));
+    setAllocations(lignes.length ? lignes : [{ factureId: '', montantAffecte: '' }]);
     setErreurModale('');
     setModaleOuverte(true);
   }
@@ -106,43 +159,107 @@ export default function Paiements() {
       setErreurModale('Chaque facture ne peut être sélectionnée qu’une fois.');
       return;
     }
-    setAction(true);
+    setAction(paiementEnCours ? paiementEnCours.id : 'creation');
     setErreurModale('');
     try {
-      const cree = await enregistrerPaiement({
+      const payload = {
         datePaiement,
         mode,
         allocations: lignes.map((a) => ({ factureId: Number(a.factureId), montantAffecte: Number(a.montantAffecte) })),
-      });
-      setPaiements((precedents) => [cree, ...precedents]);
+      };
+      if (paiementEnCours) {
+        const maj = await modifierPaiement(paiementEnCours.id, payload);
+        setBrouillons((precedents) => precedents.map((p) => (p.id === maj.id ? maj : p)));
+        setPaiements((precedents) => precedents.map((p) => (p.id === maj.id ? maj : p)));
+        showToast(`Brouillon de ${montant(maj.montant)} MAD mis à jour.`);
+      } else {
+        const cree = await enregistrerPaiement(payload);
+        setBrouillons((precedents) => [cree, ...precedents]);
+        setPaiements((precedents) => [cree, ...precedents]);
+        showToast(`Paiement de ${montant(cree.montant)} MAD enregistré en brouillon.`);
+      }
       setModaleOuverte(false);
-      showToast(`Paiement de ${montant(cree.montant)} MAD enregistré en attente de validation.`);
     } catch (e2) {
       setErreurModale(messageErreur(e2));
     } finally {
-      setAction(false);
+      setAction(null);
     }
   }
 
-  const colonnes = [
+  async function soumettre(paiement) {
+    setAction(paiement.id);
+    try {
+      const maj = await soumettrePaiement(paiement.id);
+      setBrouillons((precedents) => precedents.filter((p) => p.id !== paiement.id));
+      setPaiements((precedents) => precedents.map((p) => (p.id === maj.id ? maj : p)));
+      showToast(`Paiement de ${montant(maj.montant)} MAD soumis au directeur.`);
+    } catch (e) {
+      showToast(messageErreur(e), 'error');
+    } finally {
+      setAction(null);
+    }
+  }
+
+  function confirmerSuppression() {
+    if (!paiementASupprimer) return;
+    setAction(paiementASupprimer.id);
+    supprimerPaiement(paiementASupprimer.id)
+      .then(() => {
+        setBrouillons((precedents) => precedents.filter((p) => p.id !== paiementASupprimer.id));
+        setPaiements((precedents) => precedents.filter((p) => p.id !== paiementASupprimer.id));
+        showToast(`Brouillon de ${montant(paiementASupprimer.montant)} MAD supprimé.`);
+        setPaiementASupprimer(null);
+      })
+      .catch((e) => { showToast(messageErreur(e), 'error'); setPaiementASupprimer(null); })
+      .finally(() => setAction(null));
+  }
+
+  const colonneDate = {
+    key: 'datePaiement',
+    label: 'Date',
+    sortable: true,
+    nowrap: true,
+    cell: (p) => ({ principal: dateFr(p.datePaiement), secondaire: MODES.find(([code]) => code === p.mode)?.[1] || p.mode }),
+  };
+  const colonneMontant = { key: 'montant', label: 'Montant', numeric: true, nowrap: true, sortable: true, render: (p) => <strong><Amount value={p.montant} /></strong> };
+  const colonneFactures = { key: 'factures', label: 'Factures concernées', render: (p) => <ChipsFactures factures={p.factures} /> };
+
+  const colonnesBrouillons = [
+    colonneDate,
+    colonneMontant,
+    colonneFactures,
     {
-      key: 'datePaiement',
-      label: 'Date',
-      sortable: true,
-      nowrap: true,
-      cell: (p) => ({ principal: dateFr(p.datePaiement), secondaire: MODES.find(([code]) => code === p.mode)?.[1] || p.mode }),
+      key: 'actions',
+      label: 'Actions',
+      actions: true,
+      masquable: false,
+      render: (p) => (
+        <MenuActionsLigne
+          actions={[
+            { label: 'Modifier', icone: 'editer', principale: true, desactive: action === p.id, onSelect: () => ouvrirModification(p) },
+            { label: 'Soumettre au directeur', icone: 'valide', desactive: action === p.id, onSelect: () => soumettre(p) },
+            { label: 'Supprimer', icone: 'supprimer', danger: true, separateurAvant: true, desactive: action === p.id, onSelect: () => setPaiementASupprimer(p) },
+          ]}
+        />
+      ),
     },
-    { key: 'montant', label: 'Montant', numeric: true, nowrap: true, sortable: true, render: (p) => <strong><Amount value={p.montant} /></strong> },
-    { key: 'factures', label: 'Factures concernées', render: (p) => <ChipsFactures factures={p.factures} /> },
-    { key: 'valide', label: 'Statut', render: (p) => <StatusBadge status={p.valide ? 'VALIDEE' : 'BROUILLON'} label={p.valide ? 'Validé' : 'À valider'} /> },
-    { key: 'validePar', label: 'Validé par', render: (p) => <span className="texte-secondaire">{p.validePar || 'En attente'}</span> },
   ];
+
+  const colonnesAttente = [
+    colonneDate,
+    colonneMontant,
+    colonneFactures,
+    { key: 'statut', label: 'Statut', render: () => <StatusBadge status="BROUILLON" label="En attente de validation" /> },
+  ];
+
+  const lignesActives = onglet === 'brouillons' ? brouillons : enAttente;
+  const exclureId = paiementEnCours?.id ?? null;
 
   return (
     <section>
       <PageHeader
         title="Paiements"
-        description="Enregistrez les règlements affectés aux factures validées."
+        description="Préparez les règlements en brouillon, puis soumettez-les à la direction."
         actions={(
           <div className="ui-page-actions">
             <ExportButton endpoint="/paiements/export/pdf" format="pdf" />
@@ -159,27 +276,47 @@ export default function Paiements() {
         onRetry={chargerDonnees}
         empty={!chargement && !erreur && paiements.length === 0}
         emptyTitle="Aucun paiement enregistré."
-        emptyDescription="Enregistrez un règlement pour le rattacher aux factures validées."
+        emptyDescription="Enregistrez un règlement pour le rattacher aux factures d’achat validées."
       >
         <div className="carte-resume">
-          <div className="carte-resume-item"><small>Paiements</small>{paiements.length}</div>
+          <div className="carte-resume-item"><small>Brouillons à finaliser</small>{brouillons.length}</div>
+          <div className="carte-resume-item"><small>En attente de validation</small>{enAttente.length}</div>
           <div className="carte-resume-item accent"><small>Total saisi</small><Amount value={paiements.reduce((s, p) => s + Number(p.montant), 0)} /></div>
         </div>
 
         <div className="panneau">
-          <DataTable columns={colonnes} rows={paiements} storageKey="paiements" empty="Aucun paiement enregistré." />
+          <div className="onglets-statut" role="tablist" aria-label="Statut des paiements">
+            {ONGLETS.map(([code, libelle]) => (
+              <button
+                key={code}
+                type="button"
+                role="tab"
+                aria-selected={onglet === code}
+                className={`onglet-statut ${onglet === code ? 'actif' : ''}`}
+                onClick={() => setOnglet(code)}
+              >
+                {libelle}<span className="onglet-compte">{code === 'brouillons' ? brouillons.length : enAttente.length}</span>
+              </button>
+            ))}
+          </div>
+          <DataTable
+            columns={onglet === 'brouillons' ? colonnesBrouillons : colonnesAttente}
+            rows={lignesActives}
+            storageKey={onglet === 'brouillons' ? 'paiements-brouillons' : 'paiements-attente'}
+            empty={onglet === 'brouillons' ? 'Aucun brouillon à finaliser.' : 'Aucun paiement en attente de validation.'}
+          />
         </div>
       </AsyncState>
 
       <CrudModal
         open={modaleOuverte}
         onOpenChange={setModaleOuverte}
-        title="Enregistrer un paiement"
+        title={paiementEnCours ? 'Modifier le brouillon' : 'Enregistrer un paiement'}
         footer={(
           <>
             <Button variant="secondary" type="button" onClick={() => setModaleOuverte(false)}>Annuler</Button>
-            <Button type="submit" form="formulaire-paiement" loading={action} disabled={facturesReglables.length === 0}>
-              {action ? 'Enregistrement…' : 'Enregistrer'}
+            <Button type="submit" form="formulaire-paiement" loading={action !== null} disabled={facturesProposees.length === 0}>
+              {action !== null ? 'Enregistrement…' : 'Enregistrer'}
             </Button>
           </>
         )}
@@ -208,17 +345,17 @@ export default function Paiements() {
           </Field>
 
           <div className="champ">
-            <span className="champ-label">Affectation(s) aux factures</span>
+            <span className="champ-label">Affectation(s) aux factures d’achat validées échues</span>
             {allocations.map((allocation, index) => {
               const facture = factures.find((f) => String(f.id) === allocation.factureId);
-              const reste = facture ? Number(facture.montantTTC) - montantDejaAffecte(facture.id) : 0;
+              const reste = facture ? Number(facture.montantTTC) - montantDejaAffecte(facture.id, exclureId) : 0;
               return (
                 <div className="ligne-allocation" key={index}>
                   <Combobox
                     id={`paiement-facture-${index}`}
-                    options={facturesReglables.map((f) => ({
+                    options={facturesProposees.map((f) => ({
                       value: String(f.id),
-                      label: `${f.numero} — ${f.tiersNom} (solde ${montant(Number(f.montantTTC) - montantDejaAffecte(f.id))} MAD)`,
+                      label: `${f.numero || '—'} — ${f.tiersNom} (solde ${montant(Number(f.montantTTC) - montantDejaAffecte(f.id, exclureId))} MAD)`,
                     }))}
                     value={allocation.factureId}
                     onChange={(v) => modifierAllocation(index, 'factureId', v)}
@@ -259,10 +396,23 @@ export default function Paiements() {
           </div>
 
           <p className="texte-secondaire">
-            Total du paiement : <strong><Amount value={totalSaisi} /></strong>. La direction devra valider ce paiement.
+            Total du paiement : <strong><Amount value={totalSaisi} /></strong>. Vous pourrez le soumettre à la direction pour validation.
           </p>
         </form>
       </CrudModal>
+
+      <ConfirmDialog
+        open={Boolean(paiementASupprimer)}
+        onOpenChange={(o) => !o && setPaiementASupprimer(null)}
+        title="Supprimer le brouillon"
+        description={paiementASupprimer
+          ? `Supprimer le brouillon de ${montant(paiementASupprimer.montant)} MAD ? Cette action est irréversible.`
+          : ''}
+        confirmLabel="Supprimer"
+        danger
+        loading={action === paiementASupprimer?.id}
+        onConfirm={confirmerSuppression}
+      />
     </section>
   );
 }

@@ -18,7 +18,11 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
     /** Vérifie si un tiers possède des factures avant de tenter sa suppression. */
     boolean existsByTiersId(Long tiersId);
 
-    boolean existsByTiersIdAndNumero(Long tiersId, String numero);
+    boolean existsByNumero(String numero);
+
+    boolean existsByTiersIdAndNumeroFournisseur(Long tiersId, String numeroFournisseur);
+
+    boolean existsByTiersIdAndNumeroFournisseurAndIdNot(Long tiersId, String numeroFournisseur, Long id);
 
     java.util.List<Facture> findAllByOrderByDateFactureDescIdDesc();
 
@@ -38,7 +42,8 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
 
         @Query("""
                         select coalesce(sum((f.montantHT * (1 + f.tauxTVA / 100)) -
-                                (select coalesce(sum(a.montantAffecte), 0) from AllocationPaiement a where a.facture = f)), 0)
+                                (select coalesce(sum(a.montantAffecte), 0) from AllocationPaiement a
+                                 where a.facture = f and a.paiement.dateSoumission is not null)), 0)
                         from Facture f
                         where f.type = :type and f.statut = com.finco.entity.enums.StatutFacture.VALIDEE
                             and f.dateFacture between :debut and :fin

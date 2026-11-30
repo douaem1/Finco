@@ -119,27 +119,40 @@ CREATE TABLE tiers (
 ) ENGINE=InnoDB;
 
 CREATE TABLE facture (
-                         id            BIGINT AUTO_INCREMENT PRIMARY KEY,
-                         numero        VARCHAR(30)   NOT NULL,
-                         date_facture  DATE          NOT NULL,
-                         type          ENUM('ACHAT','VENTE') NOT NULL,
-                         montant_ht    DECIMAL(15,2) NOT NULL,
-                         taux_tva      DECIMAL(5,2)  NOT NULL DEFAULT 20.00,
-                         statut        ENUM('BROUILLON','VALIDEE','PAYEE') NOT NULL DEFAULT 'BROUILLON',
-                         tiers_id      BIGINT        NOT NULL,
-                         piece_id      BIGINT        NULL UNIQUE,          -- pièce comptable générée (0..1)
+                         id                 BIGINT AUTO_INCREMENT PRIMARY KEY,
+                         numero             VARCHAR(30)   NOT NULL,             -- numéro interne généré (FAC-2026-0001 / ACH-2026-0001)
+                         numero_fournisseur VARCHAR(30)   NULL,               -- n° de la facture chez le fournisseur (achat)
+                         date_facture       DATE          NOT NULL,
+                         date_echeance      DATE          NULL,               -- échéance de règlement
+                         type               ENUM('ACHAT','VENTE') NOT NULL,
+                         montant_ht         DECIMAL(15,2) NOT NULL,
+                         taux_tva           DECIMAL(5,2)  NOT NULL DEFAULT 20.00,
+                         statut             ENUM('BROUILLON','VALIDEE','PAYEE') NOT NULL DEFAULT 'BROUILLON',
+                         tiers_id           BIGINT        NOT NULL,
+                         piece_id           BIGINT        NULL UNIQUE,          -- pièce comptable générée (0..1)
                          CONSTRAINT fk_facture_tiers FOREIGN KEY (tiers_id) REFERENCES tiers(id),
                          CONSTRAINT fk_facture_piece FOREIGN KEY (piece_id) REFERENCES piece_comptable(id),
-                         CONSTRAINT uk_facture UNIQUE (tiers_id, numero),  -- évite les doublons
+                         CONSTRAINT uk_facture_numero UNIQUE (numero),          -- numéro interne unique globalement
+                         CONSTRAINT uk_facture_tiers_numero_fournisseur UNIQUE (tiers_id, numero_fournisseur), -- RG8
                          CONSTRAINT ck_facture_ht CHECK (montant_ht >= 0)
 ) ENGINE=InnoDB;
 
+-- Compteurs de numérotation (chronologique, sans trou) par type et par exercice
+CREATE TABLE numerotation (
+                              id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+                              type            ENUM('ACHAT','VENTE') NOT NULL,
+                              annee           INT  NOT NULL,
+                              derniere_valeur BIGINT NOT NULL DEFAULT 0,
+                              CONSTRAINT uk_numerotation_type_annee UNIQUE (type, annee)
+) ENGINE=InnoDB;
+
 CREATE TABLE paiement (
-                          id             BIGINT AUTO_INCREMENT PRIMARY KEY,
-                          date_paiement  DATE          NOT NULL,
-                          montant        DECIMAL(15,2) NOT NULL,
-                          mode           ENUM('VIREMENT','CHEQUE','ESPECES','EFFET') NOT NULL,
-                          valide_par     BIGINT        NULL,                -- directeur financier
+                          id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+                          date_paiement   DATE          NOT NULL,
+                          montant         DECIMAL(15,2) NOT NULL,
+                          mode            ENUM('VIREMENT','CHEQUE','ESPECES','EFFET') NOT NULL,
+                          valide_par      BIGINT        NULL,                -- directeur financier
+                          date_soumission DATETIME      NULL,                -- NULL = brouillon non soumis
                           CONSTRAINT fk_paiement_valideur FOREIGN KEY (valide_par) REFERENCES utilisateur(id),
                           CONSTRAINT ck_paiement_montant CHECK (montant > 0)
 ) ENGINE=InnoDB;
