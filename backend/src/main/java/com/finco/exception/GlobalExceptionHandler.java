@@ -92,6 +92,17 @@ public class GlobalExceptionHandler {
         return reponse(HttpStatus.BAD_REQUEST, "Paramètre invalide : " + e.getName());
     }
 
+    /**
+     * Erreur « web » explicite portant un motif (ex. assistant IA indisponible)
+     * -> on conserve le code HTTP et on transmet le motif au frontend.
+     */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErreurResponse> erreurStatut(org.springframework.web.server.ResponseStatusException e) {
+        HttpStatus statut = HttpStatus.valueOf(e.getStatusCode().value());
+        String message = e.getReason() != null ? e.getReason() : statut.getReasonPhrase();
+        return reponse(statut, message);
+    }
+
     /** Tout le reste -> 500, sans exposer le détail technique au client. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErreurResponse> autre(Exception e) {
