@@ -19,6 +19,7 @@ public record PaiementDirectionResponse(
         String motifRejet,
         LocalDateTime dateRejet,
         String rejetePar,
+        LocalDateTime dateSoumission,
         List<FacturePaiementResponse> factures
 ) {
     public static PaiementDirectionResponse depuis(Paiement paiement, List<AllocationPaiement> allocations) {
@@ -33,6 +34,7 @@ public record PaiementDirectionResponse(
                 paiement.getMotifRejet(),
                 paiement.getDateRejet(),
                 paiement.getRejetePar() == null ? null : paiement.getRejetePar().getNomComplet(),
+                paiement.getDateSoumission(),
                 allocations.stream().map(FacturePaiementResponse::depuis).toList());
     }
 

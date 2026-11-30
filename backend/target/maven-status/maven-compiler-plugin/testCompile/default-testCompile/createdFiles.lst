@@ -4,6 +4,8 @@ com\finco\service\CompteGeneralServiceTest.class
 com\finco\audit\DiffAuditTest.class
 com\finco\notification\NotificationListenerTest.class
 com\finco\audit\AuditControllerTest.class
+com\finco\service\NumerotationServiceTest.class
+com\finco\service\ReglesRibTest.class
 com\finco\controller\TestControllerTest.class
 com\finco\audit\AuditImmutabiliteTest.class
 com\finco\pdf\PdfServiceTest.class

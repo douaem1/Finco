@@ -42,6 +42,13 @@ public class Paiement {
     @JoinColumn(name = "valide_par")
     private Utilisateur validePar;
 
+    /**
+     * Date de soumission à la direction financière.
+     * null = brouillon non soumis ; non nul = en attente de validation.
+     */
+    @Column(name = "date_soumission")
+    private LocalDateTime dateSoumission;
+
     /** Motif du rejet saisi par le directeur financier (null tant que le paiement n'est pas rejeté). */
     @Column(name = "motif_rejet", length = 500)
     private String motifRejet;
@@ -107,6 +114,14 @@ public class Paiement {
 
     public void setValidePar(Utilisateur validePar) {
         this.validePar = validePar;
+    }
+
+    public LocalDateTime getDateSoumission() {
+        return dateSoumission;
+    }
+
+    public void setDateSoumission(LocalDateTime dateSoumission) {
+        this.dateSoumission = dateSoumission;
     }
 
     public String getMotifRejet() {

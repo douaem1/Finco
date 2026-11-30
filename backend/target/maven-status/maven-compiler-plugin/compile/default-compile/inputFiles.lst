@@ -15,6 +15,7 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\audit\AuditServi
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\AssistantChatResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\GrandLivreResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\notification\CompteurNotificationsResponse.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\NumerotationService.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\VerificationOtpRequest.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\TiersRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\BalanceResponse.java
@@ -75,6 +76,8 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\ExerciceResp
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\PieceComptableRequest.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\notification\NotificationService.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\CompteGeneral.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\CompteurNumerotation.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\CompteurNumerotationRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\CompteGeneralController.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\enums\ModePaiement.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\exception\ConflitMetierException.java
@@ -93,6 +96,7 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\UtilisateurD
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dashboard\dto\ControleurDashboardDto.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dashboard\dto\DashboardCentre.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\pdf\PdfService.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\ReglesRib.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\notification\NotificationRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\Paiement.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\UtilisateurRepository.java
@@ -139,6 +143,7 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\LoginRespons
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\FactureRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\UtilisateurAdministrationResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\audit\AuditExportResponse.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\ReferentielController.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\LigneEcritureRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\Client.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\Utilisateur.java
