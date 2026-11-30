@@ -4,7 +4,7 @@
  * Découpage conforme au diagramme de cas d'utilisation FinCo :
  * - COMPTABLE : Journal, saisie, tiers, factures, paiements, grand livre et exercices.
  * - CONTROLEUR : Centres de coûts, budgets, répartitions et rapports analytiques.
- * - ADMIN : Tableau de bord, plan comptable et gestion des utilisateurs.
+ * - ADMIN : Plan comptable et gestion des utilisateurs.
  * - DIRECTEUR_FINANCIER : Tableau de bord et validation des paiements.
  */
 
@@ -28,6 +28,24 @@ export const ROLES = {
  * - end : correspondance exacte du lien de navigation actif
  */
 export const PAGES = [
+  {
+    path: '/__kit',
+    libelle: 'Kit d’interface',
+    icone: 'rapport',
+    section: 'Développement',
+    roles: Object.values(ROLES),
+    dansMenu: false,
+    end: true,
+  },
+  {
+    path: '/dashboard/comptable',
+    libelle: 'Tableau de bord',
+    icone: 'accueil',
+    section: 'Comptabilité financière',
+    roles: [ROLES.COMPTABLE],
+    dansMenu: true,
+    end: true,
+  },
   // ==========================================
   // MODULE COMPTABILITÉ FINANCIÈRE (COMPTABLE)
   // ==========================================
@@ -108,6 +126,15 @@ export const PAGES = [
   // MODULE CONTRÔLE DE GESTION (CONTROLEUR)
   // ==========================================
   {
+    path: '/dashboard/controleur',
+    libelle: 'Tableau de bord',
+    icone: 'accueil',
+    section: 'Contrôle de gestion',
+    roles: [ROLES.CONTROLEUR],
+    dansMenu: true,
+    end: true,
+  },
+  {
     path: '/centres-cout',
     libelle: 'Centres de coûts',
     icone: 'centres',
@@ -148,18 +175,18 @@ export const PAGES = [
   // MODULE ADMINISTRATION (ADMIN)
   // ==========================================
   {
-    path: '/comptes',
-    libelle: 'Plan comptable',
-    icone: 'comptes',
+    path: '/dashboard/admin',
+    libelle: 'Tableau de bord',
+    icone: 'accueil',
     section: 'Administration',
     roles: [ROLES.ADMIN],
     dansMenu: true,
-    end: false,
+    end: true,
   },
   {
-    path: '/admin/tableau-de-bord',
-    libelle: 'Tableau de bord',
-    icone: 'accueil',
+    path: '/comptes',
+    libelle: 'Plan comptable',
+    icone: 'comptes',
     section: 'Administration',
     roles: [ROLES.ADMIN],
     dansMenu: true,
@@ -174,17 +201,35 @@ export const PAGES = [
     dansMenu: true,
     end: false,
   },
+  {
+    path: '/audit',
+    libelle: "Journal d'audit",
+    icone: 'audit',
+    section: 'Administration',
+    roles: [ROLES.ADMIN],
+    dansMenu: true,
+    end: false,
+  },
 
   // ==========================================
   // MODULE DIRECTION FINANCIÈRE (DIRECTEUR_FINANCIER)
   // ==========================================
+  {
+    path: '/dashboard/directeur',
+    libelle: 'Tableau de bord',
+    icone: 'accueil',
+    section: 'Direction financière',
+    roles: [ROLES.DIRECTEUR_FINANCIER],
+    dansMenu: true,
+    end: true,
+  },
   {
     path: '/tableau-de-bord',
     libelle: 'Tableau de bord',
     icone: 'accueil',
     section: 'Direction financière',
     roles: [ROLES.DIRECTEUR_FINANCIER],
-    dansMenu: true,
+    dansMenu: false,
     end: false,
   },
   {
@@ -210,10 +255,10 @@ export const PAGES = [
  * Page d'accueil par défaut de chaque rôle (utilisée après login et lors de redirections).
  */
 export const PAGE_ACCUEIL_PAR_ROLE = {
-  [ROLES.COMPTABLE]: '/pieces',
-  [ROLES.CONTROLEUR]: '/centres-cout',
-  [ROLES.ADMIN]: '/comptes',
-  [ROLES.DIRECTEUR_FINANCIER]: '/tableau-de-bord',
+  [ROLES.COMPTABLE]: '/dashboard/comptable',
+  [ROLES.CONTROLEUR]: '/dashboard/controleur',
+  [ROLES.ADMIN]: '/dashboard/admin',
+  [ROLES.DIRECTEUR_FINANCIER]: '/dashboard/directeur',
 };
 
 /**

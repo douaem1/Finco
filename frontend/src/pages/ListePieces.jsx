@@ -1,29 +1,50 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { listerPieces } from '../services/ecritureApi';
 import { messageErreur } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { dateFr, montant } from '../utils/format';
-import MessageErreur from '../components/MessageErreur';
-import Chargement from '../components/Chargement';
+import { dateFr } from '../utils/format';
+import PageHeader from '../components/ui/PageHeader';
+import AsyncState from '../components/ui/AsyncState';
+import DataTable, { BasculeDensite, MenuColonnes } from '../components/ui/DataTable';
+import SearchToolbar from '../components/ui/SearchToolbar';
+import StatusBadge from '../components/ui/StatusBadge';
+import Amount from '../components/ui/Amount';
+import Button from '../components/ui/Button';
+import ExportButton from '../components/ui/ExportButton';
 import Icone from '../components/Icone';
+import { useToast } from '../components/ui/ToastRegion';
 
-const ROLES_SAISIE = ['COMPTABLE', 'ADMIN'];
+const ROLES_SAISIE = ['COMPTABLE'];
 
 export default function ListePieces() {
   const { utilisateur } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
   const [pieces, setPieces] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
   const [recherche, setRecherche] = useState('');
 
+  async function chargerPieces() {
+    setChargement(true);
+    setErreur('');
+    try {
+      setPieces(await listerPieces());
+    } catch (e) {
+      setErreur(messageErreur(e));
+    } finally {
+      setChargement(false);
+    }
+  }
+
+  useEffect(() => { chargerPieces(); }, []);
+
+  // Message de succès transmis par la navigation (retour depuis la saisie ou le détail).
   useEffect(() => {
-    listerPieces()
-      .then(setPieces)
-      .catch((e) => setErreur(messageErreur(e)))
-      .finally(() => setChargement(false));
-  }, []);
+    if (location.state?.succes) showToast(location.state.succes);
+  }, [location.state, showToast]);
 
   // Affichage seulement : le serveur refuse de toute façon (403) les autres rôles.
   const peutSaisir = ROLES_SAISIE.includes(utilisateur?.role);
@@ -33,70 +54,65 @@ export default function ListePieces() {
   const visibles = useMemo(() => pieces.filter((p) =>
     !filtre || p.numero.toLowerCase().includes(filtre) || p.libelle.toLowerCase().includes(filtre)), [pieces, filtre]);
 
+  const colonnes = [
+    {
+      key: 'numero',
+      label: 'N°',
+      sortable: true,
+      cell: (p) => ({
+        principal: <Link to={`/pieces/${p.id}`} className="numero-piece">{p.numero}</Link>,
+        secondaire: `${p.libelle} · ${dateFr(p.dateEcriture)}`,
+      }),
+    },
+    { key: 'exercice', label: 'Exercice', align: 'center', sortable: true, nowrap: true, render: (p) => p.exercice },
+    { key: 'totalDebit', label: 'Débit', numeric: true, nowrap: true, sortable: true, render: (p) => <Amount value={p.totalDebit} /> },
+    { key: 'totalCredit', label: 'Crédit', numeric: true, nowrap: true, sortable: true, render: (p) => <Amount value={p.totalCredit} /> },
+    { key: 'saisiePar', label: 'Saisi par', priorite: 3, render: (p) => <span className="texte-secondaire">{p.saisiePar}</span> },
+    { key: 'validee', label: 'Statut', render: (p) => <StatusBadge status={p.validee ? 'VALIDEE' : 'BROUILLON'} /> },
+    { key: 'actions', label: 'Actions', actions: true, masquable: false, render: (p) => (
+      <ExportButton endpoint={`/pieces/${p.id}/export/pdf`} format="pdf" compact />
+    ) },
+  ];
 
   return (
     <section>
-      <header className="entete-page">
-        <div>
-          <h1>Journal des écritures</h1>
-          <p className="texte-secondaire">Toutes les pièces de l’exercice, de la plus récente à la plus ancienne.</p>
-        </div>
-        {peutSaisir && (
-          <Link to="/pieces/nouvelle" className="btn btn-primaire"><Icone nom="plus" taille={18} /> Nouvelle écriture</Link>
+      <PageHeader
+        title="Journal des écritures"
+        description="Toutes les pièces de l’exercice, de la plus récente à la plus ancienne."
+        actions={peutSaisir && (
+          <Button type="button" onClick={() => navigate('/pieces/nouvelle')}>
+            <Icone nom="plus" taille={18} /> Nouvelle écriture
+          </Button>
         )}
-      </header>
+      />
 
-      {location.state?.succes && <p className="message-succes" role="status">{location.state.succes}</p>}
-      <MessageErreur message={erreur} />
-
-      {chargement ? <Chargement /> : pieces.length === 0 ? (
-        <div className="panneau vide">
-          <Icone nom="journal" taille={36} />
-          <p><strong>Aucune écriture pour l’instant.</strong></p>
-          <p className="texte-secondaire">Les pièces saisies apparaîtront ici, de la plus récente à la plus ancienne.</p>
-          {peutSaisir && <Link to="/pieces/nouvelle" className="btn btn-primaire">Saisir la première écriture</Link>}
+      <AsyncState
+        loading={chargement}
+        error={erreur}
+        onRetry={chargerPieces}
+        empty={pieces.length === 0}
+        emptyTitle="Aucune écriture pour l’instant."
+        emptyDescription="Les pièces saisies apparaîtront ici, de la plus récente à la plus ancienne."
+        emptyAction={peutSaisir && (
+          <Button type="button" onClick={() => navigate('/pieces/nouvelle')}>Saisir la première écriture</Button>
+        )}
+      >
+        <div className="panneau pile">
+          <SearchToolbar
+            value={recherche}
+            onChange={setRecherche}
+            placeholder="Rechercher un numéro ou un libellé…"
+            resultCount={`${visibles.length} pièce${visibles.length > 1 ? 's' : ''}`}
+            actions={(
+              <>
+                <BasculeDensite />
+                <MenuColonnes storageKey="liste-pieces" colonnes={colonnes} />
+              </>
+            )}
+          />
+          <DataTable columns={colonnes} rows={visibles} storageKey="liste-pieces" empty={`Aucune pièce ne correspond à « ${recherche} ».`} />
         </div>
-      ) : (
-        <div className="panneau">
-          <div className="barre-outils">
-            <label className="recherche">
-              <Icone nom="recherche" taille={18} />
-              <input type="search" placeholder="Rechercher un numéro ou un libellé" value={recherche}
-                onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher une pièce" />
-            </label>
-            <span className="texte-secondaire">{visibles.length} pièce{visibles.length > 1 ? 's' : ''}</span>
-          </div>
-          <div className="defilement">
-            <table className="tableau">
-              <thead>
-                <tr>
-                  <th>Pièce</th><th>Date</th><th>Libellé</th><th>Saisie par</th>
-                  <th className="num">Montant (MAD)</th><th>Statut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibles.map((p) => (
-                  <tr key={p.id}>
-                    <td><Link to={`/pieces/${p.id}`} className="numero-piece">{p.numero}</Link></td>
-                    <td className="chiffres">{dateFr(p.dateEcriture)}</td>
-                    <td>{p.libelle}</td>
-                    <td className="texte-secondaire">{p.saisiePar}</td>
-                    <td className="num chiffres montant-fort">{montant(p.totalDebit)}</td>
-                    <td>
-                      <span className={`statut ${p.validee ? 'statut-validee' : 'statut-brouillon'}`}>
-                        {p.validee ? 'Validée' : 'Brouillon'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {visibles.length === 0 && (
-                  <tr><td colSpan={6} className="texte-secondaire aucun-resultat">Aucune pièce ne correspond à « {recherche} ».</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      </AsyncState>
     </section>
   );
 }

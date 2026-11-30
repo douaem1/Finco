@@ -6,13 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,25 +35,17 @@ class EnvoiEmailServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void envoieLaNotificationApresValidationDeLaTransaction() throws Exception {
+    void signaleUneErreurQuandLeServeurRefuseLEnvoi() {
         JavaMailSender sender = mock(JavaMailSender.class);
         when(sender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
+        org.springframework.mail.MailSendException erreur = new org.springframework.mail.MailSendException("SMTP indisponible");
+        org.mockito.Mockito.doThrow(erreur).when(sender).send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(sender);
-        EnvoiEmailService service = new EnvoiEmailService(provider, "FinCo <no-reply@finco.ma>");
 
-        TransactionSynchronizationManager.initSynchronization();
-        try {
-            service.envoyerNotification("sara@finco.ma", "Facture réglée", "La facture est réglée.");
-            verify(sender, never()).send(any(MimeMessage.class));
-
-            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
-
-            ArgumentCaptor<MimeMessage> envoye = ArgumentCaptor.forClass(MimeMessage.class);
-            verify(sender).send(envoye.capture());
-            assertThat(envoye.getValue().getSubject()).isEqualTo("Facture réglée");
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-        }
+        assertThatThrownBy(() -> new EnvoiEmailService(provider, "FinCo <no-reply@finco.ma>")
+                .envoyerCodeConnexion("sara@finco.ma", "Sara", "123456", 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Le code de vérification n'a pas pu être envoyé.");
     }
 }

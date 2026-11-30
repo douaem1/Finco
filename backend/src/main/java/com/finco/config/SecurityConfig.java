@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,7 +22,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -33,6 +33,7 @@ import java.util.List;
  * les objets, pas notre code).
  */
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     /**
@@ -60,9 +61,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/test", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/verifier-otp", "/api/auth/renvoyer-otp").permitAll()
 
+                        // Tableaux de bord : chaque rôle ne peut consulter que son propre espace.
+                        .requestMatchers("/api/dashboard/comptable/**").hasRole("COMPTABLE")
+                        .requestMatchers("/api/dashboard/controleur/**").hasRole("CONTROLEUR")
+                        .requestMatchers("/api/dashboard/directeur/**").hasRole("DIRECTEUR_FINANCIER")
+                        .requestMatchers("/api/dashboard/admin/**").hasRole("ADMIN")
+
                         // Module COMPTABILITÉ FINANCIÈRE (COMPTABLE uniquement) :
                         // Écritures et journal des pièces
-                        .requestMatchers(HttpMethod.GET, "/api/pieces/**").hasAnyRole("COMPTABLE", "DIRECTEUR_FINANCIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/pieces/**").hasAnyRole("COMPTABLE", "DIRECTEUR_FINANCIER")
                         .requestMatchers("/api/pieces/**").hasRole("COMPTABLE")
                         // Tiers (clients et fournisseurs)
                         .requestMatchers("/api/fournisseurs/**", "/api/clients/**").hasRole("COMPTABLE")
@@ -74,6 +81,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/paiements/**").hasAnyRole("COMPTABLE", "DIRECTEUR_FINANCIER")
                         .requestMatchers(HttpMethod.POST, "/api/paiements/**").hasRole("COMPTABLE")
                         .requestMatchers(HttpMethod.PUT, "/api/paiements/*/valider").hasRole("DIRECTEUR_FINANCIER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/paiements/*/rejeter").hasRole("DIRECTEUR_FINANCIER")
+                        // Grand livre et balance des comptes (consultation et export)
+                        .requestMatchers(HttpMethod.GET, "/api/grand-livre/**", "/api/balance/**")
+                        .hasAnyRole("COMPTABLE", "DIRECTEUR_FINANCIER")
 
                         // Module CONTRÔLE DE GESTION (CONTROLEUR uniquement) :
                         // Écriture centres de coûts (CUD)
@@ -90,6 +101,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/comptes/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/comptes/**").hasRole("ADMIN")
                         .requestMatchers("/api/utilisateurs/**").hasRole("ADMIN")
+                        // Journal d'audit : ADMIN uniquement (jamais exposé aux autres rôles)
+                        .requestMatchers("/api/admin/audit/**").hasRole("ADMIN")
                         // Consultations transversales (nécessaires pour les listes déroulantes de la saisie d'écritures) :
                         // Lecture des comptes généraux et des centres de coûts : tout utilisateur authentifié
                         .requestMatchers(HttpMethod.GET, "/api/comptes/**").authenticated()
@@ -129,16 +142,12 @@ public class SecurityConfig {
         return configuration.getAuthenticationManager();
     }
 
-    /** CORS : autorise les origines locales du frontend à appeler l'API. */
+    /** CORS : autorise le frontend React (http://localhost:5173) à appeler l'API. */
     @Bean
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origin:http://localhost:5173}") String origineAutorisee) {
         CorsConfiguration configuration = new CorsConfiguration();
-        List<String> originesAutorisees = Arrays.stream(origineAutorisee.split(","))
-                .map(String::trim)
-                .filter(origine -> !origine.isEmpty())
-                .toList();
-        configuration.setAllowedOrigins(originesAutorisees);
+        configuration.setAllowedOrigins(List.of(origineAutorisee));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 
