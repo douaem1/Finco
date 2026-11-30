@@ -1,5 +1,8 @@
 package com.finco.service;
 
+import com.finco.audit.ActionAudit;
+import com.finco.audit.AuditService;
+import com.finco.audit.DiffAudit;
 import com.finco.dto.LigneEcritureRequest;
 import com.finco.dto.PieceComptableRequest;
 import com.finco.dto.PieceComptableResponse;
@@ -53,7 +56,7 @@ public class PieceComptableService {
     private final CentreCoutRepository centreCoutRepository;
     private final ExerciceRepository exerciceRepository;
     private final UtilisateurRepository utilisateurRepository;
-    private final EnvoiEmailService envoiEmailService;
+    private final AuditService auditService;
 
     /** Injection par constructeur des 5 repositories (Beans fournis par Spring Data). */
     public PieceComptableService(PieceComptableRepository pieceRepository,
@@ -61,13 +64,13 @@ public class PieceComptableService {
                                  CentreCoutRepository centreCoutRepository,
                                  ExerciceRepository exerciceRepository,
                                  UtilisateurRepository utilisateurRepository,
-                                 EnvoiEmailService envoiEmailService) {
+                                 AuditService auditService) {
         this.pieceRepository = pieceRepository;
         this.compteRepository = compteRepository;
         this.centreCoutRepository = centreCoutRepository;
         this.exerciceRepository = exerciceRepository;
         this.utilisateurRepository = utilisateurRepository;
-        this.envoiEmailService = envoiEmailService;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -157,6 +160,8 @@ public class PieceComptableService {
         piece.setNumero(prochainNumero(exercice.getAnnee()));
 
         PieceComptable enregistree = pieceRepository.save(piece);
+        auditService.enregistrer(ActionAudit.PIECE_CREEE, "PIECE", enregistree.getId(), enregistree.getNumero(),
+                null, null, "Pièce " + enregistree.getNumero() + " saisie (" + mad(enregistree.totalDebit()) + ")");
         return PieceComptableResponse.depuis(enregistree);
     }
 
@@ -225,10 +230,9 @@ public class PieceComptableService {
                     + " est clôturé : validation impossible.");
         }
         piece.setValidee(true);
-        envoiEmailService.envoyerNotification(piece.getUtilisateur().getEmail(),
-                "Écriture comptable validée : " + piece.getNumero(),
-                "Votre écriture « " + piece.getLibelle() + " » (" + piece.getNumero()
-                        + ") a été validée et intégrée au grand livre.");
+        DiffAudit.Diff diff = DiffAudit.comparer(java.util.Map.of("validee", false), java.util.Map.of("validee", true));
+        auditService.enregistrer(ActionAudit.PIECE_VALIDEE, "PIECE", piece.getId(), piece.getNumero(),
+                diff.ancienneValeur(), diff.nouvelleValeur(), "Pièce " + piece.getNumero() + " validée");
         return PieceComptableResponse.depuis(piece);
     }
 
