@@ -9,6 +9,7 @@ com\finco\audit\AuditImmutabiliteTest.class
 com\finco\pdf\PdfServiceTest.class
 com\finco\audit\AuditServiceTest.class
 com\finco\dashboard\DashboardServiceTest.class
+com\finco\service\AssistantChatServiceTest.class
 com\finco\service\ClientServiceTest.class
 com\finco\service\ReglesTiersTest.class
 com\finco\service\CentreCoutServiceTest.class
