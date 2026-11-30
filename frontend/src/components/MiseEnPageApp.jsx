@@ -11,6 +11,7 @@ import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
 import UserMenu from './UserMenu';
 import Tooltip from './ui/Tooltip';
+import AssistantFinCo from './AssistantFinCo';
 
 const CLE_REPLI = 'finco.lateral.replie';
 
@@ -157,5 +158,6 @@ export default function MiseEnPageApp() {
         <Outlet />
       </main>
     </div>
+    <AssistantFinCo />
   </div>;
 }

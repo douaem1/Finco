@@ -1,3 +1,4 @@
+com\finco\dto\AssistantChatRequest.class
 com\finco\entity\Tiers.class
 com\finco\audit\ContexteRequete.class
 com\finco\audit\ActionAudit.class
@@ -5,6 +6,7 @@ com\finco\service\AuthService.class
 com\finco\audit\FiltreRequestId.class
 com\finco\exception\ErreurResponse.class
 com\finco\service\FournisseurService.class
+com\finco\service\AssistantChatService$GeminiSystemInstruction.class
 com\finco\repository\SocieteRepository.class
 com\finco\exception\AuthentificationException.class
 com\finco\entity\Facture.class
@@ -13,6 +15,7 @@ com\finco\dto\GrandLivreResponse.class
 com\finco\dto\RapportAnalytiqueResponse.class
 com\finco\repository\CentreCoutRepository.class
 com\finco\repository\PaiementRepository.class
+com\finco\service\AssistantChatService$GeminiGenerationConfig.class
 com\finco\repository\CodeOtpRepository.class
 com\finco\service\PaiementDirectionService.class
 com\finco\service\ClientService.class
@@ -30,6 +33,7 @@ com\finco\dto\CompteGrandLivre.class
 com\finco\audit\AuditController.class
 com\finco\audit\CategorieAudit.class
 com\finco\dashboard\dto\DirecteurDashboardDto.class
+com\finco\dto\AssistantChatRequest$Message.class
 com\finco\dto\LigneEcritureResponse.class
 com\finco\dto\RapportAnalytiqueResponse$Mois.class
 com\finco\repository\CompteGeneralRepository.class
@@ -96,12 +100,15 @@ com\finco\security\ReponsesSecuriteJson.class
 com\finco\audit\DiffAudit$Diff.class
 com\finco\dashboard\dto\DashboardKpi.class
 com\finco\entity\LigneEcriture.class
+com\finco\service\AssistantChatService.class
 com\finco\service\ImputationService.class
 com\finco\dto\CompteBalance.class
 com\finco\repository\BudgetRepository.class
 com\finco\audit\AuditEvent$Builder.class
+com\finco\service\AssistantChatService$GeminiRequest.class
 com\finco\dashboard\dto\DashboardMonthly.class
 com\finco\controller\FournisseurController.class
+com\finco\dto\AssistantChatResponse.class
 com\finco\dto\FactureResponse.class
 com\finco\entity\enums\ModePaiement.class
 com\finco\entity\Budget.class
@@ -114,6 +121,7 @@ com\finco\config\DonneesInitiales.class
 com\finco\audit\AuditEventResponse.class
 com\finco\dto\CompteGeneralResponse.class
 com\finco\entity\CentreCout.class
+com\finco\controller\AssistantChatController.class
 com\finco\dashboard\dto\ComptableDashboardDto.class
 com\finco\notification\TypeNotification.class
 com\finco\pdf\ContextePdf$1.class
@@ -151,9 +159,11 @@ com\finco\notification\Notification.class
 com\finco\controller\ImputationController.class
 com\finco\service\FactureService.class
 com\finco\repository\AllocationPaiementRepository.class
+com\finco\service\AssistantChatService$GeminiPart.class
 com\finco\dto\LoginRequest.class
 com\finco\service\BudgetService.class
 com\finco\exception\ConflitMetierException.class
+com\finco\service\AssistantChatService$GeminiContent.class
 com\finco\dashboard\DashboardService$Periode.class
 com\finco\repository\ExerciceRepository.class
 com\finco\entity\CompteGeneral.class

@@ -12,6 +12,7 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\notification\Sev
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\FactureController.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\PaiementRepository.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\audit\AuditService.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\AssistantChatResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\GrandLivreResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\notification\CompteurNotificationsResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\VerificationOtpRequest.java
@@ -53,9 +54,11 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\Centr
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\AllocationPaiementId.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\Tiers.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\ClientRepository.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\AssistantChatRequest.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\PieceComptable.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\exception\RegleMetierException.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\repository\CodeOtpRepository.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\AssistantChatController.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\controller\PieceComptableController.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\PaiementDirectionResponse.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\enums\StatutFacture.java
@@ -149,6 +152,7 @@ C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\BudgetSe
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\ClientService.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\dto\LoginRequest.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\ReglesTiers.java
+C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\service\AssistantChatService.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\entity\AllocationPaiement.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\exception\GlobalExceptionHandler.java
 C:\Users\Public\Documents\Finco\backend\src\main\java\com\finco\exception\ErreurResponse.java
