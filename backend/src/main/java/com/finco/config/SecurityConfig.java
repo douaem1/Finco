@@ -107,6 +107,8 @@ public class SecurityConfig {
                         // Lecture des comptes généraux et des centres de coûts : tout utilisateur authentifié
                         .requestMatchers(HttpMethod.GET, "/api/comptes/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/centres-cout/**").authenticated()
+                        // Référentiels de consultation (banques...) : tout utilisateur authentifié
+                        .requestMatchers(HttpMethod.GET, "/api/referentiel/**").authenticated()
 
                         // Tout le reste (profil /api/auth/me, etc.) : authentifié
                         .anyRequest().authenticated())

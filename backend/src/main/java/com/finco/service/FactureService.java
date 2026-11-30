@@ -31,7 +31,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -44,16 +46,21 @@ public class FactureService {
     private final CompteGeneralRepository compteRepository;
     private final PieceComptableService pieceService;
     private final AuditService auditService;
+    private final NumerotationService numerotationService;
+    private final PaiementDirectionService paiementDirectionService;
 
     public FactureService(FactureRepository factureRepository, TiersRepository tiersRepository,
                           CentreCoutRepository centreCoutRepository, CompteGeneralRepository compteRepository,
-                          PieceComptableService pieceService, AuditService auditService) {
+                          PieceComptableService pieceService, AuditService auditService,
+                          NumerotationService numerotationService, PaiementDirectionService paiementDirectionService) {
         this.factureRepository = factureRepository;
         this.tiersRepository = tiersRepository;
         this.centreCoutRepository = centreCoutRepository;
         this.compteRepository = compteRepository;
         this.pieceService = pieceService;
         this.auditService = auditService;
+        this.numerotationService = numerotationService;
+        this.paiementDirectionService = paiementDirectionService;
     }
 
     @Transactional(readOnly = true)
@@ -71,25 +78,43 @@ public class FactureService {
     public FactureResponse creer(FactureRequest request) {
         verifierRequete(request);
         TypeFacture type = typeDepuis(request == null ? null : request.type());
-        String numero = verifierNumero(request.numero());
         LocalDate date = verifierDate(request.dateFacture());
         BigDecimal ht = verifierMontant(request.montantHT());
         BigDecimal tva = verifierTva(request.tauxTVA());
         Tiers tiers = tiersRepository.findByIdForUpdate(verifierTiersId(request.tiersId()))
                 .orElseThrow(() -> new RegleMetierException("tiersId", "Le tiers sélectionné est introuvable."));
         verifierTypeTiers(type, tiers);
-        if (factureRepository.existsByTiersIdAndNumero(tiers.getId(), numero)) {
-            throw new ConflitMetierException("numero", "Ce numéro de facture existe déjà pour ce tiers.");
+
+        // Le numéro interne est toujours généré par le backend (jamais fourni par le client).
+        String numeroFournisseur = null;
+        LocalDate dateEcheance = request.dateEcheance();
+        if (type == TypeFacture.ACHAT) {
+            numeroFournisseur = verifierNumeroFournisseur(request.numeroFournisseur());
+            if (factureRepository.existsByTiersIdAndNumeroFournisseur(tiers.getId(), numeroFournisseur)) {
+                throw new ConflitMetierException("numeroFournisseur",
+                        "Ce numéro de facture fournisseur existe déjà pour ce fournisseur.");
+            }
+            if (dateEcheance == null) {
+                dateEcheance = date.plusDays(30);
+            }
         }
-        Facture facture = factureRepository.save(new Facture(numero, date, type, ht, tva, tiers));
+
+        String numero = numerotationService.generer(type, date.getYear());
+        Facture facture = new Facture(numero, date, type, ht, tva, tiers);
+        facture.setNumeroFournisseur(numeroFournisseur);
+        facture.setDateEcheance(dateEcheance);
+        facture = factureRepository.save(facture);
+        Map<String, Object> etat = new LinkedHashMap<>();
+        etat.put("numero", facture.getNumero());
+        etat.put("type", facture.getType().name());
+        etat.put("montantHT", facture.getMontantHT());
+        etat.put("tauxTVA", facture.getTauxTVA());
+        etat.put("numeroFournisseur", facture.getNumeroFournisseur());
+        etat.put("dateEcheance", facture.getDateEcheance());
+        etat.put("statut", facture.getStatut().name());
         auditService.enregistrer(ActionAudit.FACTURE_CREEE, "FACTURE", facture.getId(), facture.getNumero(),
                 null,
-                DiffAudit.json(java.util.Map.of(
-                        "numero", facture.getNumero(),
-                        "type", facture.getType().name(),
-                        "montantHT", facture.getMontantHT(),
-                        "tauxTVA", facture.getTauxTVA(),
-                        "statut", facture.getStatut().name())),
+                DiffAudit.json(etat),
                 "Création de la facture " + facture.getNumero());
         return FactureResponse.depuis(facture);
     }
@@ -100,23 +125,34 @@ public class FactureService {
         verifierBrouillon(facture);
         verifierRequete(request);
         TypeFacture type = typeDepuis(request == null ? null : request.type());
-        String numero = verifierNumero(request.numero());
         LocalDate date = verifierDate(request.dateFacture());
         BigDecimal ht = verifierMontant(request.montantHT());
         BigDecimal tva = verifierTva(request.tauxTVA());
         Tiers tiers = tiersRepository.findByIdForUpdate(verifierTiersId(request.tiersId()))
                 .orElseThrow(() -> new RegleMetierException("tiersId", "Le tiers sélectionné est introuvable."));
         verifierTypeTiers(type, tiers);
-        if (factureRepository.existsByTiersIdAndNumero(tiers.getId(), numero)
-                && (!tiers.getId().equals(facture.getTiers().getId()) || !numero.equals(facture.getNumero()))) {
-            throw new ConflitMetierException("numero", "Ce numéro de facture existe déjà pour ce tiers.");
+
+        // Le numéro interne est immuable ; seul le n° fournisseur (achat) peut être modifié.
+        String numeroFournisseur = null;
+        LocalDate dateEcheance = request.dateEcheance();
+        if (type == TypeFacture.ACHAT) {
+            numeroFournisseur = verifierNumeroFournisseur(request.numeroFournisseur());
+            if (factureRepository.existsByTiersIdAndNumeroFournisseurAndIdNot(
+                    tiers.getId(), numeroFournisseur, facture.getId())) {
+                throw new ConflitMetierException("numeroFournisseur",
+                        "Ce numéro de facture fournisseur existe déjà pour ce fournisseur.");
+            }
+            if (dateEcheance == null) {
+                dateEcheance = date.plusDays(30);
+            }
         }
-        facture.setNumero(numero);
         facture.setDateFacture(date);
         facture.setType(type);
         facture.setMontantHT(ht);
         facture.setTauxTVA(tva);
         facture.setTiers(tiers);
+        facture.setNumeroFournisseur(numeroFournisseur);
+        facture.setDateEcheance(dateEcheance);
         return FactureResponse.depuis(factureRepository.save(facture));
     }
 
@@ -151,6 +187,10 @@ public class FactureService {
         facture.setPieceComptable(pieceService.findEntity(piece.id()));
         facture.setStatut(StatutFacture.VALIDEE);
         Facture enregistree = factureRepository.save(facture);
+        if (enregistree.getType() == TypeFacture.ACHAT) {
+            // Proposition de paiement (brouillon) pré-remplie : aucune notification avant soumission (RG13).
+            paiementDirectionService.proposerPaiement(enregistree);
+        }
         DiffAudit.Diff diff = DiffAudit.comparer(
                 java.util.Map.of("statut", StatutFacture.BROUILLON.name()),
                 java.util.Map.of("statut", StatutFacture.VALIDEE.name()));
@@ -201,11 +241,17 @@ public class FactureService {
         }
     }
 
-    private String verifierNumero(String numero) {
-        if (numero == null || numero.isBlank() || numero.trim().length() > 30) {
-            throw new RegleMetierException("numero", "Le numéro de facture est obligatoire (30 caractères maximum).");
+    private String verifierNumeroFournisseur(String numeroFournisseur) {
+        if (numeroFournisseur == null || numeroFournisseur.isBlank()) {
+            throw new RegleMetierException("numeroFournisseur",
+                    "Le numéro de facture fournisseur est obligatoire pour une facture d'achat.");
         }
-        return numero.trim();
+        String propre = numeroFournisseur.trim();
+        if (propre.length() > 30) {
+            throw new RegleMetierException("numeroFournisseur",
+                    "Le numéro de facture fournisseur ne doit pas dépasser 30 caractères.");
+        }
+        return propre;
     }
 
     private void verifierRequete(FactureRequest request) {

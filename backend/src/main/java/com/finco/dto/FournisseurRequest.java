@@ -20,7 +20,7 @@ public record FournisseurRequest(
         @Size(max = 25, message = "Le téléphone est trop long.")
         String telephone,
 
-        @Size(max = 40, message = "Le RIB doit comporter exactement 24 chiffres.")
+        @Pattern(regexp = "^[0-9]{24}$", message = "Le RIB doit comporter exactement 24 chiffres.")
         String rib
 ) {
 }

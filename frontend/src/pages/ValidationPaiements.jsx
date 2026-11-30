@@ -94,7 +94,8 @@ export default function ValidationPaiements() {
     }
   }
 
-  const enAttente = paiements.filter((p) => !p.valide && !p.rejete);
+  // Seuls les paiements soumis (dateSoumission renseignée), non validés et non rejetés.
+  const enAttente = paiements.filter((p) => !p.valide && !p.rejete && p.dateSoumission != null);
 
   const colonnes = [
     {
@@ -147,12 +148,12 @@ export default function ValidationPaiements() {
         loading={chargement}
         error={erreur}
         onRetry={chargerDonnees}
-        empty={!chargement && !erreur && paiements.length === 0}
+        empty={!chargement && !erreur && enAttente.length === 0}
         emptyTitle="Aucun paiement soumis à validation."
-        emptyDescription="Les règlements enregistrés par la comptabilité apparaîtront ici."
+        emptyDescription="Les règlements soumis par la comptabilité apparaîtront ici."
       >
         <div className="panneau">
-          <DataTable columns={colonnes} rows={paiements} storageKey="validation-paiements" empty="Aucun paiement soumis à validation." />
+          <DataTable columns={colonnes} rows={enAttente} storageKey="validation-paiements" empty="Aucun paiement soumis à validation." />
         </div>
       </AsyncState>
 
