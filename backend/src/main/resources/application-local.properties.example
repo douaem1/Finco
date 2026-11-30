@@ -14,7 +14,6 @@ spring.mail.properties.mail.smtp.writetimeout=5000
 # Par défaut, Gmail utilise l'adresse du compte SMTP comme expéditeur.
 app.mail.expediteur=${MAIL_FROM:${MAIL_USERNAME}}
 
-# Clé de l'assistant IA (Google Gemini). Ce fichier n'est qu'un modèle :
-# ne jamais y écrire de vraie clé. Renseigner GEMINI_API_KEY dans le fichier
-# non versionné application-local.properties, ou dans une variable d'environnement.
-GEMINI_API_KEY=
+# --- Assistant Gemini : clé API conservée côté serveur ---------------------
+app.chatbot.gemini.api-key=${GEMINI_API_KEY:}
+app.chatbot.gemini.model=${GEMINI_MODEL:gemini-3.5-flash-lite}
