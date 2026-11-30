@@ -9,8 +9,11 @@ import com.finco.pdf.PdfService;
 import com.finco.service.PaiementDirectionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -52,6 +55,31 @@ public class PaiementController {
     @ResponseStatus(HttpStatus.CREATED)
     public PaiementDirectionResponse creer(@RequestBody PaiementRequest request) {
         return service.creer(request);
+    }
+
+    /** Brouillons non soumis à la direction (propositions à compléter par le comptable). */
+    @GetMapping("/brouillons")
+    public List<PaiementDirectionResponse> listerBrouillons() {
+        return service.listerBrouillons();
+    }
+
+    /** Modifie un brouillon non soumis (date, mode, rapprochement de plusieurs factures). */
+    @PutMapping("/{id}")
+    public PaiementDirectionResponse modifierBrouillon(@PathVariable Long id, @RequestBody PaiementRequest request) {
+        return service.modifierBrouillon(id, request);
+    }
+
+    /** Soumet un brouillon à la direction financière (déclenche la notification de validation). */
+    @PostMapping("/{id}/soumettre")
+    public PaiementDirectionResponse soumettre(@PathVariable Long id) {
+        return service.soumettre(id);
+    }
+
+    /** Supprime un brouillon non soumis. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerBrouillon(@PathVariable Long id) {
+        service.supprimerBrouillon(id);
     }
 
     /** Export PDF de la liste des paiements avec leur statut. */

@@ -25,7 +25,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "facture", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_facture_tiers_numero", columnNames = {"tiers_id", "numero"})
+        @UniqueConstraint(name = "uk_facture_numero", columnNames = "numero"),
+        @UniqueConstraint(name = "uk_facture_tiers_numero_fournisseur", columnNames = {"tiers_id", "numero_fournisseur"})
 })
 public class Facture {
 
@@ -36,8 +37,14 @@ public class Facture {
     @Column(nullable = false, length = 30)
     private String numero;
 
+    @Column(name = "numero_fournisseur", length = 30)
+    private String numeroFournisseur;
+
     @Column(name = "date_facture", nullable = false)
     private LocalDate dateFacture;
+
+    @Column(name = "date_echeance")
+    private LocalDate dateEcheance;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -101,6 +108,22 @@ public class Facture {
 
     public void setNumero(String numero) {
         this.numero = numero;
+    }
+
+    public String getNumeroFournisseur() {
+        return numeroFournisseur;
+    }
+
+    public void setNumeroFournisseur(String numeroFournisseur) {
+        this.numeroFournisseur = numeroFournisseur;
+    }
+
+    public LocalDate getDateEcheance() {
+        return dateEcheance;
+    }
+
+    public void setDateEcheance(LocalDate dateEcheance) {
+        this.dateEcheance = dateEcheance;
     }
 
     public LocalDate getDateFacture() {
