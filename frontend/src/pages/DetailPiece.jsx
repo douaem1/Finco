@@ -5,7 +5,6 @@ import { messageErreur } from '../services/api';
 import { dateFr, montant } from '../utils/format';
 import MessageErreur from '../components/MessageErreur';
 import Chargement from '../components/Chargement';
-import Balance from '../components/Balance';
 import ExportButton from '../components/ui/ExportButton';
 
 export default function DetailPiece() {
@@ -20,7 +19,7 @@ export default function DetailPiece() {
     obtenirPiece(id).then(setPiece).catch((e) => setErreur(messageErreur(e)));
   }, [id]);
 
-  /** Brouillon -> validée : la pièce entre dans la balance et n'est plus modifiable. */
+  /** Brouillon -> validée : la pièce devient définitive et n'est plus modifiable. */
   async function valider() {
     setErreur('');
     setSucces('');
@@ -89,17 +88,16 @@ export default function DetailPiece() {
             </tfoot>
           </table>
 
-          <div className="document-pied">
-            <Balance debit={Number(piece.totalDebit)} credit={Number(piece.totalCredit)} compacte />
-            {!piece.validee && (
+          {!piece.validee && (
+            <div className="document-pied">
               <div className="actions">
-                <span className="champ-aide">Une pièce validée entre dans la balance et ne peut plus être modifiée.</span>
+                <span className="champ-aide">Une pièce validée ne peut plus être modifiée.</span>
                 <button type="button" className="btn btn-primaire" onClick={valider} disabled={validation}>
                   {validation ? 'Validation…' : 'Valider l’écriture'}
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </article>
       )}
     </section>

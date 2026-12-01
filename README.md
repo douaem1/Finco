@@ -4,9 +4,9 @@ Application de comptabilité financière et de contrôle de gestion, avec un bac
 
 ## Espaces de l’application
 
-- **Comptabilité financière** : journal, saisie des écritures, tiers, factures comptabilisées, paiements et grand livre/balance.
-- **Contrôle de gestion** : centres de coûts avec clés de répartition, budgets, ventilation des charges auxiliaires et rapports analytiques.
-- **Administration** : plan comptable et gestion des utilisateurs.
+- **Comptabilité financière** : journal, saisie des écritures, tiers, factures comptabilisées, paiements et grand livre.
+- **Contrôle de gestion** : centres de coûts avec clés de répartition, budgets, demandes d’augmentation, ventilation des charges auxiliaires et rapports analytiques.
+- **Administration** : plan comptable filtrable par classe, gestion des utilisateurs et traitement des réclamations.
 - **Direction financière** : tableau de bord et validation des paiements.
 
 ## Démarrage local

@@ -12,6 +12,7 @@ import com.finco.exception.RegleMetierException;
 import com.finco.exception.RessourceIntrouvableException;
 import com.finco.repository.BudgetRepository;
 import com.finco.repository.CentreCoutRepository;
+import com.finco.repository.DemandeBudgetRepository;
 import com.finco.repository.ExerciceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,15 +33,18 @@ public class BudgetService {
     private final BudgetRepository budgetRepository;
     private final CentreCoutRepository centreCoutRepository;
     private final ExerciceRepository exerciceRepository;
+    private final DemandeBudgetRepository demandeBudgetRepository;
     private final AuditService auditService;
 
     public BudgetService(BudgetRepository budgetRepository,
                          CentreCoutRepository centreCoutRepository,
                          ExerciceRepository exerciceRepository,
+                         DemandeBudgetRepository demandeBudgetRepository,
                          AuditService auditService) {
         this.budgetRepository = budgetRepository;
         this.centreCoutRepository = centreCoutRepository;
         this.exerciceRepository = exerciceRepository;
+        this.demandeBudgetRepository = demandeBudgetRepository;
         this.auditService = auditService;
     }
 
@@ -121,6 +125,9 @@ public class BudgetService {
     public void delete(Long id) {
         Budget b = getOuErreur(id);
         verifierExerciceOuvert(b.getAnnee());
+        if (demandeBudgetRepository.existsByBudgetId(id)) {
+            throw new ConflitMetierException("Ce budget possède un historique de demandes et ne peut pas être supprimé.");
+        }
         budgetRepository.delete(b);
     }
 

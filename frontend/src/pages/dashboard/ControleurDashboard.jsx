@@ -6,5 +6,5 @@ export default function ControleurDashboard() {
     { key: 'reelTotal', label: 'Réel consommé', tone: 'neutral' },
     { key: 'ecartGlobal', label: 'Écart global', tone: 'negative' },
     { key: 'centresEnDepassement', label: 'Centres en dépassement', tone: 'negative' },
-  ]} links={[{ to: '/budgets', label: 'Gérer les budgets' }, { to: '/rapports-analytiques', label: 'Rapports analytiques' }]} />;
+  ]} links={[{ to: '/budgets', label: 'Gérer les budgets' }, { to: '/demandes-budget', label: 'Demandes de budget' }, { to: '/rapports-analytiques', label: 'Rapports analytiques' }]} />;
 }
