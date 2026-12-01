@@ -9,7 +9,6 @@ import { pageAccueilPourRole } from '../config/roleAccess';
 import { API_URL } from '../services/api';
 import Logo from '../components/Logo';
 import ThemeToggle from '../components/ThemeToggle';
-import { EcritureAnimee } from '../components/Balance';
 import {
   CurseurPersonnalise, EASE_EXPO, Inclinable, Magnetique, SPRING_DOUX, TitreMots, TitreRevele,
   apparition, delaiNonLineaire,
@@ -39,7 +38,7 @@ const MODULES = [
 ];
 
 const FONCTIONNALITES = [
-  { icone: 'balance', titre: 'Partie double contrôlée', texte: 'Une pièce n’est enregistrée que si le total des débits égale le total des crédits.' },
+  { icone: 'journal', titre: 'Partie double contrôlée', texte: 'Une pièce n’est validée que si les débits et les crédits sont égaux.' },
   { icone: 'centre', titre: 'Charges imputées', texte: 'Toute charge de classe 6 est rattachée à un centre de coûts dès la saisie.' },
   { icone: 'cadenas', titre: 'Connexion en deux étapes', texte: 'Mot de passe puis code à usage unique reçu par email.' },
   { icone: 'roles', titre: 'Quatre rôles métier', texte: 'Comptable, contrôleur de gestion, directeur financier et administrateur.' },
@@ -75,7 +74,7 @@ const R = ({ i = 0, ...props }) => <motion.rect {...TRACE} transition={{ duratio
 
 function Icone({ nom }) {
   const traits = {
-    balance: <><P d="M12 4v16M6 20h12M4 8h16" /><P i={1} d="M7 8l-3 6h6zM17 8l-3 6h6z" /></>,
+    journal: <><P d="M5 4h13v16H7a2 2 0 01-2-2z" /><P i={1} d="M8 9h7M8 13h7M8 17h4" /></>,
     centre: <><C cx="12" cy="12" r="8" /><C i={1} cx="12" cy="12" r="3.5" /><P i={2} d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>,
     cadenas: <><R x="5" y="10.5" width="14" height="10" rx="2" /><P i={1} d="M8 10.5V7.5a4 4 0 018 0v3M12 14.5v2.5" /></>,
     roles: <><C cx="9" cy="8" r="3" /><P i={1} d="M3.5 19a5.5 5.5 0 0111 0" /><C i={2} cx="17" cy="9" r="2.4" /><P i={3} d="M15.5 14.2a4.5 4.5 0 015.5 4.8" /></>,
@@ -269,7 +268,7 @@ export default function Accueil() {
 
           <motion.div className="ac-scene"
             style={reduit ? undefined : { y: carteY, rotateX: carteRotX, rotateY: carteRotY, scale: carteEchelle, transformPerspective: 1400 }}>
-            <motion.div className="ac-apercu" aria-label="Démonstration : une écriture en partie double s’équilibre"
+            <motion.div className="ac-apercu" aria-label="Aperçu d’une écriture comptable"
               initial={reduit ? false : { opacity: 0, y: 60, rotateX: 22, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
               transition={{ duration: 1.3, ease: EASE_EXPO, delay: 0.35 }}>
@@ -277,7 +276,13 @@ export default function Accueil() {
                 <span>Pièce PC-2026-00017</span>
                 <span className="texte-secondaire">Facture Cabinet Audit F-0917</span>
               </div>
-              <EcritureAnimee />
+              <div className="ac-ecriture-apercu">
+                <div className="ac-ecriture-entete"><span>Compte</span><span>Centre</span><span>Débit</span><span>Crédit</span></div>
+                <div><span><strong>6136</strong> Honoraires</span><span>ADM</span><span>30 000</span><span>—</span></div>
+                <div><span><strong>34552</strong> TVA récupérable</span><span>—</span><span>6 000</span><span>—</span></div>
+                <div><span><strong>4411</strong> Fournisseurs</span><span>—</span><span>—</span><span>36 000</span></div>
+                <footer><span className="statut statut-validee">Écriture validée</span><strong>PC-2026-00017</strong></footer>
+              </div>
             </motion.div>
           </motion.div>
         </section>

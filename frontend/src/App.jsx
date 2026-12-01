@@ -10,6 +10,8 @@ import PlanComptable from './pages/PlanComptable.jsx';
 import CentresCout from './pages/CentresCout.jsx';
 import Exercices from './pages/Exercices.jsx';
 import Budgets from './pages/Budgets.jsx';
+import DemandesBudget from './pages/DemandesBudget.jsx';
+import Reclamations from './pages/Reclamations.jsx';
 import Utilisateurs from './pages/Utilisateurs.jsx';
 import Factures from './pages/Factures.jsx';
 import Paiements from './pages/Paiements.jsx';
@@ -52,6 +54,8 @@ export default function App() {
       <Route path="/grand-livre" element={<GrandLivre />} />
       <Route path="/centres-cout" element={<CentresCout />} />
       <Route path="/budgets" element={<Budgets />} />
+      <Route path="/demandes-budget" element={<DemandesBudget />} />
+      <Route path="/reclamations" element={<Reclamations />} />
       <Route path="/repartition-couts" element={<RepartitionCouts />} />
       <Route path="/rapports-analytiques" element={<RapportsAnalytiques />} />
       <Route path="/comptes" element={<PlanComptable />} />

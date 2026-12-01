@@ -30,6 +30,8 @@ const TRACES = {
   ecran: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M9 21h6M12 17v4" /></>,
   coche: <><path d="M5 12.5l4.5 4.5L19 7" /></>,
   audit: <><path d="M9 4h6a1 1 0 011 1v1h2.5A1.5 1.5 0 0120 7.5V19a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 19V7.5A1.5 1.5 0 015.5 6H8V5a1 1 0 011-1z" /><path d="M9 13.5l2 2 4-4.2" /></>,
+  demandesBudget: <><path d="M4 5h16M4 12h10M4 19h8" /><path d="M17 15v6M14 18h6" /></>,
+  reclamations: <><path d="M20 11.5a7.5 7.5 0 01-7.5 7.5H7l-4 2v-6a7.5 7.5 0 117 4" /><path d="M8 11h8M8 7h5" /></>,
   telecharger: <><path d="M12 3.5v11" /><path d="M8 10.5l4 4 4-4" /><path d="M4.5 19.5h15" /></>,
   fichier: <><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /></>,
   tableur: <><rect x="4" y="4.5" width="16" height="15" rx="2" /><path d="M4 9.5h16M4 14.5h16M10 4.5v15" /></>,

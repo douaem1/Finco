@@ -32,6 +32,7 @@ export default function PlanComptable() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [filtreClasse, setFiltreClasse] = useState('');
 
   // Modale édition / création
   const [modaleOuverte, setModaleOuverte] = useState(false);
@@ -150,13 +151,14 @@ export default function PlanComptable() {
   const filtre = recherche.trim().toLowerCase();
   const comptesVisibles = useMemo(() => {
     return comptes.filter((c) => {
-      if (!filtre) return true;
-      return (
+      const correspondRecherche = !filtre || (
         c.numero.toLowerCase().includes(filtre) ||
         c.libelle.toLowerCase().includes(filtre)
       );
+      const correspondClasse = !filtreClasse || String(c.classe) === filtreClasse;
+      return correspondRecherche && correspondClasse;
     });
-  }, [comptes, filtre]);
+  }, [comptes, filtre, filtreClasse]);
 
   // Estimation de classe en temps réel pour l'aperçu utilisateur
   const premierChiffre = formulaire.numero.trim().charAt(0);
@@ -221,8 +223,20 @@ export default function PlanComptable() {
             placeholder="Rechercher par numéro ou libellé…"
             resultCount={`${comptesVisibles.length} compte${comptesVisibles.length > 1 ? 's' : ''}`}
             actions={<><BasculeDensite /><MenuColonnes storageKey="plan-comptable" colonnes={colonnes} /></>}
-          />
-          <DataTable columns={colonnes} rows={comptesVisibles} storageKey="plan-comptable" empty={`Aucun compte ne correspond à « ${recherche} ».`} />
+          >
+            <select
+              className="input"
+              value={filtreClasse}
+              onChange={(e) => setFiltreClasse(e.target.value)}
+              aria-label="Filtrer par classe comptable"
+            >
+              <option value="">Toutes les classes</option>
+              {Object.entries(NOMS_CLASSES).map(([classe, nom]) => (
+                <option key={classe} value={classe}>Classe {classe} — {nom}</option>
+              ))}
+            </select>
+          </SearchToolbar>
+          <DataTable columns={colonnes} rows={comptesVisibles} storageKey="plan-comptable" empty="Aucun compte ne correspond aux filtres sélectionnés." />
         </div>
       </AsyncState>
 
