@@ -25,6 +25,8 @@ const NOMS_CLASSES = {
   8: 'Comptes de résultats',
 };
 
+const FORMAT_NOMBRE = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+
 export default function PlanComptable() {
   const { utilisateur } = useAuth();
   const { showToast } = useToast();
@@ -159,6 +161,19 @@ export default function PlanComptable() {
       return correspondRecherche && correspondClasse;
     });
   }, [comptes, filtre, filtreClasse]);
+  const classes = useMemo(() => {
+    const comptesParClasse = new Map();
+    comptes.forEach((compte) => {
+      const numero = Number(compte.classe);
+      comptesParClasse.set(numero, (comptesParClasse.get(numero) || 0) + 1);
+    });
+    return Object.entries(NOMS_CLASSES).map(([numero, nom]) => ({
+      numero,
+      nom,
+      nombre: comptesParClasse.get(Number(numero)) || 0,
+    }));
+  }, [comptes]);
+  const classesRenseignees = classes.filter((classe) => classe.nombre > 0).length;
 
   // Estimation de classe en temps réel pour l'aperçu utilisateur
   const premierChiffre = formulaire.numero.trim().charAt(0);
@@ -194,13 +209,17 @@ export default function PlanComptable() {
   ];
 
   return (
-    <section>
+    <section className="plan-comptable-page">
       <PageHeader
         title="Plan comptable général (CGNC)"
-        description="Nomenclature officielle des comptes généraux de l’entreprise."
+        description={estAdmin
+          ? 'Administrez la nomenclature des comptes et parcourez le référentiel par classe.'
+          : 'Nomenclature officielle des comptes généraux de l’entreprise.'}
         actions={estAdmin && (
           <Button type="button" onClick={ouvrirCreation}>
-            <Icone nom="plus" taille={18} /> Nouveau compte
+            <span className="plan-comptable-create-icon"><Icone nom="plus" taille={19} /></span>
+            <span className="plan-comptable-create-copy"><strong>Nouveau compte</strong><small>Ajouter au plan CGNC</small></span>
+            <Icone nom="fleche" taille={18} className="plan-comptable-create-arrow" />
           </Button>
         )}
       />
@@ -216,26 +235,64 @@ export default function PlanComptable() {
           <Button type="button" onClick={ouvrirCreation}>Créer le premier compte</Button>
         )}
       >
-        <div className="panneau">
+        {estAdmin && (
+          <div className="plan-comptable-stats" aria-label="Résumé du plan comptable">
+            <article className="plan-comptable-stat">
+              <span className="plan-comptable-stat-icon"><Icone nom="comptes" taille={20} /></span>
+              <div><span>Comptes enregistrés</span><strong>{FORMAT_NOMBRE.format(comptes.length)}</strong></div>
+            </article>
+            <article className="plan-comptable-stat">
+              <span className="plan-comptable-stat-icon plan-comptable-stat-icon-lilas"><Icone nom="rapport" taille={20} /></span>
+              <div><span>Classes renseignées</span><strong>{classesRenseignees} <small>/ {classes.length}</small></strong></div>
+            </article>
+            <article className="plan-comptable-stat">
+              <span className="plan-comptable-stat-icon plan-comptable-stat-icon-corail"><Icone nom="recherche" taille={20} /></span>
+              <div><span>Résultats affichés</span><strong>{FORMAT_NOMBRE.format(comptesVisibles.length)}</strong></div>
+            </article>
+          </div>
+        )}
+        <section className="carte plan-comptable-classes" aria-labelledby="plan-comptable-classes-titre">
+          <header className="plan-comptable-section-header">
+            <div>
+              <h2 id="plan-comptable-classes-titre">Parcourir par classe</h2>
+              <p className="texte-secondaire">Sélectionnez une classe pour filtrer les comptes.</p>
+            </div>
+            {filtreClasse && (
+              <button type="button" className="plan-comptable-reinitialiser" onClick={() => setFiltreClasse('')}>
+                Toutes les classes
+              </button>
+            )}
+          </header>
+          <div className="plan-comptable-classe-grid" role="group" aria-label="Filtrer les comptes par classe">
+            {classes.map((classe) => (
+              <button
+                type="button"
+                key={classe.numero}
+                className={`plan-comptable-classe${filtreClasse === classe.numero ? ' actif' : ''}`}
+                aria-pressed={filtreClasse === classe.numero}
+                aria-label={`Classe ${classe.numero} : ${classe.nom}, ${classe.nombre} compte${classe.nombre === 1 ? '' : 's'}`}
+                title={classe.nom}
+                onClick={() => setFiltreClasse((courant) => courant === classe.numero ? '' : classe.numero)}
+              >
+                <span className="plan-comptable-classe-numero">{classe.numero}</span>
+                <span className="plan-comptable-classe-contenu">
+                  <strong>Classe {classe.numero}</strong>
+                  <small>{classe.nom}</small>
+                </span>
+                <span className="plan-comptable-classe-compte">{FORMAT_NOMBRE.format(classe.nombre)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div className="carte plan-comptable-table">
           <SearchToolbar
             value={recherche}
             onChange={setRecherche}
             placeholder="Rechercher par numéro ou libellé…"
             resultCount={`${comptesVisibles.length} compte${comptesVisibles.length > 1 ? 's' : ''}`}
             actions={<><BasculeDensite /><MenuColonnes storageKey="plan-comptable" colonnes={colonnes} /></>}
-          >
-            <select
-              className="input"
-              value={filtreClasse}
-              onChange={(e) => setFiltreClasse(e.target.value)}
-              aria-label="Filtrer par classe comptable"
-            >
-              <option value="">Toutes les classes</option>
-              {Object.entries(NOMS_CLASSES).map(([classe, nom]) => (
-                <option key={classe} value={classe}>Classe {classe} — {nom}</option>
-              ))}
-            </select>
-          </SearchToolbar>
+          />
           <DataTable columns={colonnes} rows={comptesVisibles} storageKey="plan-comptable" empty="Aucun compte ne correspond aux filtres sélectionnés." />
         </div>
       </AsyncState>

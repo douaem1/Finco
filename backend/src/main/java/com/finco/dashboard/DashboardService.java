@@ -1,6 +1,7 @@
 package com.finco.dashboard;
 
 import com.finco.dashboard.dto.AdminDashboardDto;
+import com.finco.dashboard.dto.AdminDashboardMonthly;
 import com.finco.dashboard.dto.ComptableDashboardDto;
 import com.finco.dashboard.dto.ControleurDashboardDto;
 import com.finco.dashboard.dto.DashboardCentre;
@@ -25,7 +26,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -117,15 +117,65 @@ public class DashboardService {
     public AdminDashboardDto admin(Long exerciceId, LocalDate dateFrom, LocalDate dateTo, Long centreId) {
         Periode periode = periode(exerciceId, dateFrom, dateTo);
         Map<String, DashboardKpi> kpis = new LinkedHashMap<>();
-        kpis.put("utilisateurs", kpi(utilisateurRepository.count(), 0));
-        kpis.put("comptesGeneraux", kpi(compteRepository.count(), 0));
-        kpis.put("ecritures", kpi(pieceRepository.countByDateEcritureBetweenAndValideeTrue(periode.debut(), periode.fin()), 0));
+        long totalUtilisateurs = 0;
+        long utilisateursActifs = 0;
+        long utilisateursDesactives = 0;
         Map<String, Long> usersByRole = new LinkedHashMap<>();
         for (Role role : Role.values()) {
-            usersByRole.put(role.name(), utilisateurRepository.findAll().stream()
-                    .filter(u -> u.getRole() == role).count());
+            usersByRole.put(role.name(), 0L);
         }
-        return new AdminDashboardDto(periode.exercice().getAnnee(), Map.copyOf(kpis), Map.copyOf(usersByRole));
+        for (Object[] row : utilisateurRepository.compterParRoleEtStatut()) {
+            Role role = (Role) row[0];
+            boolean actif = Boolean.TRUE.equals(row[1]);
+            long nombre = nombre(row[2]);
+            totalUtilisateurs += nombre;
+            usersByRole.merge(role.name(), nombre, Long::sum);
+            if (actif) {
+                utilisateursActifs += nombre;
+            } else {
+                utilisateursDesactives += nombre;
+            }
+        }
+        kpis.put("utilisateurs", kpi(totalUtilisateurs, 0));
+        kpis.put("utilisateursActifs", kpi(utilisateursActifs, 0));
+        kpis.put("utilisateursDesactives", kpi(utilisateursDesactives, 0));
+
+        Map<Integer, Long> accountsByClass = new LinkedHashMap<>();
+        for (int classe = 1; classe <= 8; classe++) {
+            accountsByClass.put(classe, 0L);
+        }
+        long totalComptes = 0;
+        for (Object[] row : compteRepository.compterParClasse()) {
+            int classe = ((Number) row[0]).intValue();
+            long nombre = nombre(row[1]);
+            accountsByClass.merge(classe, nombre, Long::sum);
+            totalComptes += nombre;
+        }
+        kpis.put("comptesGeneraux", kpi(totalComptes, 0));
+        kpis.put("ecritures", kpi(pieceRepository.countByDateEcritureBetweenAndValideeTrue(periode.debut(), periode.fin()), 0));
+        Map<Integer, long[]> ecrituresParMois = new HashMap<>();
+        long ecrituresBrouillon = 0;
+        for (Object[] row : pieceRepository.compterParMois(periode.debut(), periode.fin())) {
+            int mois = ((Number) row[0]).intValue();
+            long validees = nombre(row[1]);
+            long brouillons = nombre(row[2]);
+            ecrituresParMois.put(mois, new long[]{validees, brouillons});
+            ecrituresBrouillon += brouillons;
+        }
+        kpis.put("ecrituresBrouillon", kpi(ecrituresBrouillon, 0));
+
+        Map<String, Long> usersByStatus = new LinkedHashMap<>();
+        usersByStatus.put("ACTIF", utilisateursActifs);
+        usersByStatus.put("DESACTIVE", utilisateursDesactives);
+
+        List<AdminDashboardMonthly> entriesByMonth = new ArrayList<>();
+        for (int mois = 1; mois <= 12; mois++) {
+            long[] valeurs = ecrituresParMois.getOrDefault(mois, new long[]{0, 0});
+            entriesByMonth.add(new AdminDashboardMonthly(mois, valeurs[0], valeurs[1]));
+        }
+        return new AdminDashboardDto(periode.exercice().getAnnee(), Map.copyOf(kpis),
+                Map.copyOf(usersByRole), Map.copyOf(usersByStatus), Map.copyOf(accountsByClass),
+                List.copyOf(entriesByMonth));
     }
 
     private List<DashboardMonthly> monthly(Periode periode) {
