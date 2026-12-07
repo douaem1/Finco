@@ -5,5 +5,5 @@ export default function AdminDashboard() {
     { key: 'utilisateurs', label: 'Utilisateurs', tone: 'neutral' },
     { key: 'comptesGeneraux', label: 'Comptes généraux', tone: 'neutral' },
     { key: 'ecritures', label: 'Écritures validées', tone: 'positive' },
-  ]} links={[{ to: '/utilisateurs', label: 'Gérer les utilisateurs' }, { to: '/comptes', label: 'Plan comptable' }]} />;
+  ]} links={[{ to: '/utilisateurs', label: 'Gérer les utilisateurs' }, { to: '/comptes', label: 'Plan comptable' }, { to: '/reclamations', label: 'Traiter les réclamations' }]} />;
 }

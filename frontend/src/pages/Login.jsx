@@ -7,7 +7,6 @@ import { messageErreur } from '../services/api';
 import { minutesSecondes } from '../utils/format';
 import Logo from '../components/Logo';
 import ThemeToggle from '../components/ThemeToggle';
-import { EcritureAnimee } from '../components/Balance';
 import Field from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import MessageErreur from '../components/MessageErreur';
@@ -107,12 +106,16 @@ export default function Login() {
       <aside className="connexion-registre" aria-hidden="true">
         <Logo />
         <div className="registre-contenu">
-          <p className="registre-titre">Chaque écriture trouve son équilibre.</p>
+          <p className="registre-titre">Une gestion financière claire, du journal au pilotage.</p>
           <p className="registre-texte">
             Saisie en partie double selon le plan comptable CGNC, imputation des charges
             par centre de coûts et suivi budgétaire, pour les PME marocaines.
           </p>
-          <EcritureAnimee />
+          <ul className="registre-points">
+            <li><strong>Comptabilité structurée</strong><span>Des écritures traçables et un grand livre lisible.</span></li>
+            <li><strong>Budgets suivis</strong><span>Des écarts visibles par centre de coûts.</span></li>
+            <li><strong>Accès protégé</strong><span>Une vérification à usage unique à chaque connexion.</span></li>
+          </ul>
         </div>
         <p className="registre-pied">Connexion protégée par code à usage unique</p>
       </aside>

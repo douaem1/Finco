@@ -81,7 +81,13 @@ Un rôle non autorisé reçoit `403 Forbidden` ; une requête sans jeton reçoit
 | **Plan comptable** | POST, PUT, DELETE | `/api/comptes/**` | `ADMIN` |
 | **Centres de coûts** | GET | `/api/centres-cout/**` | Tout utilisateur authentifié (listes déroulantes) |
 | **Centres de coûts** | POST, PUT, DELETE | `/api/centres-cout/**` | `CONTROLEUR` |
-| **Budgets CO** | GET, POST, PUT, DELETE | `/api/budgets/**` | `CONTROLEUR` |
+| **Budgets CO** | GET | `/api/budgets/**` | `COMPTABLE`, `CONTROLEUR` |
+| **Budgets CO** | POST, PUT, DELETE | `/api/budgets/**` | `CONTROLEUR` |
+| **Demandes d’augmentation** | GET | `/api/demandes-budget` | `COMPTABLE` (ses demandes), `CONTROLEUR` (toutes) |
+| **Demandes d’augmentation** | POST | `/api/demandes-budget` | `COMPTABLE` |
+| **Demandes d’augmentation** | PUT | `/api/demandes-budget/{id}/decision` | `CONTROLEUR` |
+| **Réclamations** | GET, POST | `/api/reclamations` | Tout utilisateur authentifié (lecture limitée à ses réclamations, sauf ADMIN) |
+| **Réclamations** | PATCH | `/api/reclamations/{id}` | `ADMIN` |
 | **Répartition analytique** | GET, POST | `/api/imputations` | `CONTROLEUR` |
 | **Rapport analytique** | GET | `/api/rapports/analytique?annee={annee}` | `CONTROLEUR` |
 
@@ -324,3 +330,13 @@ Les fichiers de tests Postman se trouvent dans le répertoire `postman/` :
 ### 6.3. Budgets CO (`/api/budgets`) — rôle `CONTROLEUR`
 - `POST` / `PUT` : `{ "centreCoutId": 3, "annee": 2026, "montantPrevu": 900000 }`.
 - Erreurs `400` : centre manquant ou introuvable ; année hors 2000–2099 ; montant négatif, > 2 décimales ou > 13 chiffres ; exercice de l'année **clôturé** (budget figé, aussi pour la suppression). Erreur `409` : un budget existe déjà pour ce centre et cette année.
+
+### 6.4. Demandes d’augmentation de budget
+- `GET /api/demandes-budget` : le comptable ne voit que ses demandes ; le contrôleur voit toutes les demandes.
+- `POST /api/demandes-budget` (`COMPTABLE`) : `{ "budgetId": 3, "montantDemande": 950000, "motif": "Hausse des coûts de transport..." }`. Le montant doit dépasser le budget existant. Une seule demande peut être en attente par budget.
+- `PUT /api/demandes-budget/{id}/decision` (`CONTROLEUR`) : `{ "statut": "APPROUVEE", "reponse": "..." }` ou `REFUSEE`. Une approbation enregistre la décision sans changer le budget : le contrôleur doit ensuite modifier séparément le budget dans `/api/budgets`.
+
+### 6.5. Réclamations
+- `GET /api/reclamations` : un utilisateur voit ses réclamations ; l’ADMIN voit la liste complète.
+- `POST /api/reclamations` (tout utilisateur authentifié) : `{ "sujet": "Accès au rapport", "description": "Le rapport ne s'ouvre pas depuis..." }`.
+- `PATCH /api/reclamations/{id}` (`ADMIN`) : `{ "statut": "EN_COURS", "reponse": "..." }`. Les statuts sont `EN_COURS`, `RESOLUE` ou `REJETEE`; une réponse est obligatoire pour clôturer une réclamation.

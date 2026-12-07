@@ -91,8 +91,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/centres-cout/**").hasRole("CONTROLEUR")
                         .requestMatchers(HttpMethod.PUT, "/api/centres-cout/**").hasRole("CONTROLEUR")
                         .requestMatchers(HttpMethod.DELETE, "/api/centres-cout/**").hasRole("CONTROLEUR")
-                        // Budgets CO (gestion complète)
+                        // Lecture des budgets par comptable et contrôleur ; écriture réservée au contrôleur
+                        .requestMatchers(HttpMethod.GET, "/api/budgets/**").hasAnyRole("CONTROLEUR", "COMPTABLE")
                         .requestMatchers("/api/budgets/**").hasRole("CONTROLEUR")
+                        .requestMatchers(HttpMethod.GET, "/api/demandes-budget").hasAnyRole("COMPTABLE", "CONTROLEUR")
+                        .requestMatchers(HttpMethod.POST, "/api/demandes-budget").hasRole("COMPTABLE")
+                        .requestMatchers(HttpMethod.PUT, "/api/demandes-budget/**").hasRole("CONTROLEUR")
+                        .requestMatchers("/api/demandes-budget/**").denyAll()
                         .requestMatchers("/api/imputations/**", "/api/rapports/analytique/**").hasRole("CONTROLEUR")
 
                         // Module ADMINISTRATION (ADMIN uniquement) :
@@ -103,6 +108,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/utilisateurs/**").hasRole("ADMIN")
                         // Journal d'audit : ADMIN uniquement (jamais exposé aux autres rôles)
                         .requestMatchers("/api/admin/audit/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/reclamations/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/reclamations").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/reclamations").authenticated()
+                        .requestMatchers("/api/reclamations/**").denyAll()
                         // Consultations transversales (nécessaires pour les listes déroulantes de la saisie d'écritures) :
                         // Lecture des comptes généraux et des centres de coûts : tout utilisateur authentifié
                         .requestMatchers(HttpMethod.GET, "/api/comptes/**").authenticated()

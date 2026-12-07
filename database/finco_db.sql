@@ -74,6 +74,36 @@ CREATE TABLE budget (
                         CONSTRAINT ck_budget_montant CHECK (montant_prevu >= 0)
 ) ENGINE=InnoDB;
 
+CREATE TABLE demande_augmentation_budget (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    budget_id BIGINT NOT NULL,
+    demandeur_id BIGINT NOT NULL,
+    decideur_id BIGINT NULL,
+    montant_actuel DECIMAL(15,2) NOT NULL,
+    montant_demande DECIMAL(15,2) NOT NULL,
+    motif VARCHAR(500) NOT NULL,
+    reponse_controleur VARCHAR(1000) NULL,
+    statut ENUM('EN_ATTENTE','APPROUVEE','REFUSEE') NOT NULL DEFAULT 'EN_ATTENTE',
+    date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_decision DATETIME NULL,
+    CONSTRAINT fk_demande_budget_budget FOREIGN KEY (budget_id) REFERENCES budget(id),
+    CONSTRAINT fk_demande_budget_demandeur FOREIGN KEY (demandeur_id) REFERENCES utilisateur(id),
+    CONSTRAINT fk_demande_budget_decideur FOREIGN KEY (decideur_id) REFERENCES utilisateur(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE reclamation (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    auteur_id BIGINT NOT NULL,
+    admin_id BIGINT NULL,
+    sujet VARCHAR(150) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
+    reponse VARCHAR(2000) NULL,
+    statut ENUM('NOUVELLE','EN_COURS','RESOLUE','REJETEE') NOT NULL DEFAULT 'NOUVELLE',
+    date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_mise_a_jour DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_reclamation_auteur FOREIGN KEY (auteur_id) REFERENCES utilisateur(id),
+    CONSTRAINT fk_reclamation_admin FOREIGN KEY (admin_id) REFERENCES utilisateur(id)
+) ENGINE=InnoDB;
 -- ---------------------------------------------------------------------
 -- 4. Comptabilité générale : pièces et lignes d'écriture
 -- ---------------------------------------------------------------------

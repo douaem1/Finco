@@ -2,7 +2,7 @@
    FinCo — page d'accueil publique.
    Langage visuel de l'application (surfaces papier, bordure 1 px,
    rayon 12 px, ombre douce, échelle typographique), identité de
-   mise en page conservée (héros, balance, ruban).
+   mise en page conservée (héros, aperçu comptable, ruban).
    Variables dans styles/app.css — aucune couleur en dur ici.
    ================================================================ */
 
@@ -54,8 +54,12 @@
   transform: translateZ(14px);
 }
 .ac-apercu-barre .texte-secondaire { font-weight: 500; font-size: 0.8rem; }
-.ac-apercu .balance { transform: translateZ(70px); }
-.ac-apercu .ecriture-lignes { transform: translateZ(30px); }
+.ac-ecriture-apercu { display: grid; gap: 0; padding: 8px 0 0; font-size: .82rem; transform: translateZ(30px); }
+.ac-ecriture-apercu > div { display: grid; grid-template-columns: minmax(0, 1fr) 64px 90px 90px; gap: 10px; align-items: center; padding: 11px 4px; border-bottom: 1px dashed var(--ligne-forte); }
+.ac-ecriture-apercu > div > span:nth-child(n + 2) { text-align: right; font-variant-numeric: tabular-nums; }
+.ac-ecriture-apercu > .ac-ecriture-entete { color: var(--muet); font-size: .72rem; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--bordure); }
+.ac-ecriture-apercu footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 16px; }
+.ac-ecriture-apercu footer strong { font-size: .8rem; }
 
 /* Titre héros : mots qui remontent derrière un masque */
 .mot-masque { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }

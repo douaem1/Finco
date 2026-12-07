@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   listerFournisseurs, creerFournisseur, modifierFournisseur, supprimerFournisseur,
@@ -19,6 +19,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import MessageErreur from '../components/MessageErreur';
 import Icone from '../components/Icone';
 import { useToast } from '../components/ui/ToastRegion';
+import { analyserDocumentRib } from '../services/importRib';
 
 const ONGLETS = [
   ['fournisseurs', 'Fournisseurs'],
@@ -77,6 +78,8 @@ export default function Tiers() {
   const [erreursChamps, setErreursChamps] = useState({});
   const [erreurModale, setErreurModale] = useState('');
   const [chargementAction, setChargementAction] = useState(false);
+  const [importRib, setImportRib] = useState({ loading: false, message: '', error: '', candidates: [], selected: '' });
+  const importInputRef = useRef(null);
 
   // Modale suppression
   const [elementASupprimer, setElementASupprimer] = useState(null);
@@ -120,6 +123,7 @@ export default function Tiers() {
     });
     setErreursChamps({});
     setErreurModale('');
+    setImportRib({ loading: false, message: '', error: '', candidates: [], selected: '' });
     setModaleOuverte(true);
   }
 
@@ -135,7 +139,53 @@ export default function Tiers() {
     });
     setErreursChamps({});
     setErreurModale('');
+    setImportRib({ loading: false, message: '', error: '', candidates: [], selected: '' });
     setModaleOuverte(true);
+  }
+
+  async function importerDocumentRib(event) {
+    const fichier = event.target.files?.[0];
+    event.target.value = '';
+    if (!fichier) return;
+
+    setImportRib({ loading: true, message: 'Préparation de l’analyse…', error: '', candidates: [], selected: '' });
+    try {
+      const candidats = await analyserDocumentRib(fichier, (message) => {
+        setImportRib((precedent) => ({ ...precedent, message }));
+      });
+      if (!candidats.length) {
+        setImportRib({
+          loading: false,
+          message: '',
+          error: 'Aucun RIB de 24 chiffres détecté. Vérifiez le document ou saisissez-le manuellement.',
+          candidates: [],
+          selected: '',
+        });
+        return;
+      }
+      setImportRib({
+        loading: false,
+        message: `${candidats.length} RIB détecté${candidats.length > 1 ? 's' : ''}. Vérifiez les chiffres avant de l’utiliser.`,
+        error: '',
+        candidates: candidats,
+        selected: candidats[0].rib,
+      });
+    } catch (error) {
+      setImportRib({
+        loading: false,
+        message: '',
+        error: error.message || 'Impossible de lire le document.',
+        candidates: [],
+        selected: '',
+      });
+    }
+  }
+
+  function utiliserRibImporte() {
+    if (!importRib.selected) return;
+    setFormulaire((precedent) => ({ ...precedent, rib: importRib.selected }));
+    setErreursChamps((precedent) => ({ ...precedent, rib: undefined }));
+    setImportRib({ loading: false, message: 'RIB prérempli. Vérifiez-le avant d’enregistrer.', error: '', candidates: [], selected: '' });
   }
 
   function validerFormulaire() {
@@ -371,7 +421,7 @@ export default function Tiers() {
         footer={(
           <>
             <Button variant="secondary" type="button" onClick={() => setModaleOuverte(false)}>Annuler</Button>
-            <Button type="submit" form="formulaire-tiers" loading={chargementAction}>
+            <Button type="submit" form="formulaire-tiers" loading={chargementAction} disabled={importRib.loading}>
               {chargementAction ? 'Enregistrement…' : elementEnCours ? 'Mettre à jour' : 'Créer'}
             </Button>
           </>
@@ -452,10 +502,60 @@ export default function Tiers() {
               id="tiers-rib"
               label="Relevé d'Identité Bancaire (RIB - 24 chiffres)"
               error={erreursChamps.rib}
-              hint="Chiffres uniquement — 3 premiers = code banque, 2 derniers = clé."
+              hint="Importez un RIB PDF ou une image pour préremplir ce champ, ou saisissez les chiffres ci-dessous."
             >
               {(p) => (
                 <>
+                  <div className="rib-import">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={importRib.loading}
+                      onClick={() => importInputRef.current?.click()}
+                    >
+                      {importRib.loading ? 'Analyse en cours…' : 'Importer un RIB'}
+                    </Button>
+                    <input
+                      ref={importInputRef}
+                      className="rib-import-fichier"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                      onChange={importerDocumentRib}
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                    <span className="ui-field-hint">PDF, JPG, PNG ou WEBP (10 Mo max).</span>
+                  </div>
+                  <p className="ui-field-hint rib-import-confidentialite">
+                    Le document est analysé dans votre navigateur et n’est pas envoyé au serveur.
+                  </p>
+                  {importRib.message && <p className="ui-field-hint" role="status" aria-live="polite">{importRib.message}</p>}
+                  {importRib.error && <p className="ui-field-error" role="alert">{importRib.error}</p>}
+                  {importRib.candidates.length > 0 && (
+                    <fieldset className="rib-import-candidats">
+                      <legend>Vérifiez le RIB détecté</legend>
+                      {importRib.candidates.map((candidat) => (
+                        <label key={candidat.rib} className="rib-import-candidat">
+                          <input
+                            type="radio"
+                            name="rib-detecte"
+                            value={candidat.rib}
+                            checked={importRib.selected === candidat.rib}
+                            onChange={() => setImportRib((precedent) => ({ ...precedent, selected: candidat.rib }))}
+                          />
+                          <span className="badge-rib">{formaterRib(candidat.rib)}</span>
+                          <span className="ui-field-hint">{candidat.source}</span>
+                          <StatusBadge
+                            status={candidat.cleValide ? 'VALIDEE' : 'BROUILLON'}
+                            label={candidat.cleValide ? 'Clé valide' : 'Clé à vérifier'}
+                          />
+                        </label>
+                      ))}
+                      <Button type="button" onClick={utiliserRibImporte} disabled={!importRib.selected}>
+                        Utiliser ce RIB
+                      </Button>
+                    </fieldset>
+                  )}
                   <input
                     className="input"
                     type="text"
