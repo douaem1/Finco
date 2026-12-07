@@ -1279,6 +1279,12 @@ input[type='number'].input::-webkit-inner-spin-button { -webkit-appearance: none
 .badge-auxiliaire { background: var(--jaune-pale); color: var(--encre); }
 .badge-rib { font-family: monospace; font-size: 0.8rem; background: var(--creme); padding: 2px 6px; border-radius: 4px; border: 1px dashed var(--ligne-forte); }
 .rib-infos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rib-import { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rib-import-fichier { display: none; }
+.rib-import-confidentialite { margin: -4px 0 0; }
+.rib-import-candidats { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--bordure); border-radius: var(--radius-md); }
+.rib-import-candidats legend { padding: 0 4px; font-size: .84rem; font-weight: 600; }
+.rib-import-candidat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .actions-cell { display: inline-flex; align-items: center; gap: 6px; }
 .btn-action {
