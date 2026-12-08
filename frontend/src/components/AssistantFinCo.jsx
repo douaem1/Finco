@@ -62,21 +62,21 @@ export default function AssistantFinCo() {
   return (
     <div className="assistant-ancre">
       {ouvert && (
-        <section className="assistant-panneau" role="dialog" aria-modal="false" aria-labelledby="assistant-titre">
+        <section id="assistant-panneau" className="assistant-panneau" role="dialog" aria-modal="false" aria-labelledby="assistant-titre">
           <header className="assistant-entete">
-            <span className="assistant-marque" aria-hidden="true"><Icone nom="rapport" taille={19} /></span>
+            <span className="assistant-marque" aria-hidden="true"><Icone nom="assistant" taille={21} /></span>
             <div>
-              <h2 id="assistant-titre">Assistant FinCo</h2>
-              <p>Comptabilité &amp; contrôle de gestion</p>
+              <h2 id="assistant-titre">Fina</h2>
+              <p>Votre copilote FinCo</p>
             </div>
             <button type="button" className="assistant-fermer" onClick={() => setOuvert(false)}
-              aria-label="Fermer l’assistant">×</button>
+              aria-label="Fermer Fina"><Icone nom="croix" taille={18} /></button>
           </header>
 
           <div className="assistant-conversation" ref={conversation} aria-live="polite">
             {messages.length === 0 ? (
               <div className="assistant-bienvenue">
-                <p>Bonjour, je peux vous aider à comprendre les écritures, les budgets et les centres de coûts.</p>
+                <p>Bonjour, moi c’est Fina. Je peux vous aider pour vos écritures, vos budgets et vos centres de coûts.</p>
                 <div className="assistant-suggestions">
                   {SUGGESTIONS.map((suggestion) => (
                     <button type="button" key={suggestion} onClick={() => envoyer(suggestion)} disabled={envoi}>
@@ -90,7 +90,7 @@ export default function AssistantFinCo() {
                 {message.content}
               </p>
             ))}
-            {envoi && <p className="assistant-attente" role="status">L’assistant prépare une réponse…</p>}
+            {envoi && <p className="assistant-attente" role="status">Fina prépare une réponse…</p>}
             {erreur && <p className="assistant-erreur" role="alert">{erreur}</p>}
           </div>
 
@@ -115,8 +115,11 @@ export default function AssistantFinCo() {
 
       <button type="button" className={`assistant-lanceur ${ouvert ? 'actif' : ''}`}
         onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
-        aria-label={ouvert ? 'Fermer l’assistant FinCo' : 'Ouvrir l’assistant FinCo'}>
-        {ouvert ? '×' : <><span aria-hidden="true">✦</span><span>Assistant</span></>}
+        aria-haspopup="dialog"
+        aria-label={ouvert ? 'Fermer Fina' : 'Ouvrir Fina, assistant FinCo'}>
+        {ouvert
+          ? <Icone nom="croix" taille={20} />
+          : <><span className="assistant-lanceur-icone" aria-hidden="true"><Icone nom="assistant" taille={20} /></span><span>Fina</span></>}
       </button>
     </div>
   );
