@@ -8,6 +8,9 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+
 /**
  * Accès au contexte de la requête HTTP courante (requestId, IP, utilisateur),
  * utilisé par le service d'audit pour enrichir chaque événement.
@@ -62,47 +65,70 @@ public final class ContexteRequete {
         if (estProxyLocal(distante)) {
             String entete = requete.getHeader("X-Forwarded-For");
             if (entete != null && !entete.isBlank()) {
-                String premiere = entete.split(",")[0].trim();
-                if (!premiere.isEmpty()) {
-                    return tronquer(premiere, 45);
+                for (String candidate : entete.split(",")) {
+                    String adresse = adresseIpValide(candidate.trim());
+                    if (adresse != null) {
+                        return adresse;
+                    }
                 }
             }
         }
-        return tronquer(distante, 45);
+        return adresseIpValide(distante);
     }
 
     private static boolean estProxyLocal(String adresse) {
-        if (adresse == null) {
+        InetAddress ip = parserAdresseIp(adresse);
+        if (ip == null) {
             return false;
         }
-        return adresse.equals("127.0.0.1")
-                || adresse.equals("0:0:0:0:0:0:0:1")
-                || adresse.equals("::1")
-                || adresse.startsWith("10.")
-                || adresse.startsWith("192.168.")
-                || estPlage172Privee(adresse);
+        byte[] octets = ip.getAddress();
+        boolean ipv6LocaleUnique = octets.length == 16 && (octets[0] & 0xfe) == 0xfc;
+        return ip.isLoopbackAddress() || ip.isSiteLocalAddress() || ip.isLinkLocalAddress()
+                || ipv6LocaleUnique;
     }
 
-    private static boolean estPlage172Privee(String adresse) {
-        if (!adresse.startsWith("172.")) {
-            return false;
-        }
-        String[] parts = adresse.split("\\.");
-        if (parts.length < 2) {
-            return false;
-        }
-        try {
-            int second = Integer.parseInt(parts[1]);
-            return second >= 16 && second <= 31;
-        } catch (NumberFormatException e) {
-            return false;
-        }
+    static String adresseIpValide(String valeur) {
+        InetAddress ip = parserAdresseIp(valeur);
+        return ip == null ? null : valeur;
     }
 
-    private static String tronquer(String valeur, int max) {
-        if (valeur == null) {
+    private static InetAddress parserAdresseIp(String valeur) {
+        if (valeur == null || valeur.isBlank() || valeur.indexOf('%') >= 0) {
             return null;
         }
-        return valeur.length() > max ? valeur.substring(0, max) : valeur;
+
+        if (valeur.indexOf(':') >= 0) {
+            try {
+                InetAddress ip = InetAddress.getByName(valeur);
+                return ip.getAddress().length == 16 ? ip : null;
+            } catch (UnknownHostException e) {
+                return null;
+            }
+        }
+
+        String[] octets = valeur.split("\\.", -1);
+        if (octets.length != 4) {
+            return null;
+        }
+        byte[] adresse = new byte[4];
+        for (int i = 0; i < octets.length; i++) {
+            if (octets[i].isEmpty() || !octets[i].chars().allMatch(ch -> ch >= '0' && ch <= '9')) {
+                return null;
+            }
+            try {
+                int nombre = Integer.parseInt(octets[i]);
+                if (nombre > 255) {
+                    return null;
+                }
+                adresse[i] = (byte) nombre;
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        try {
+            return InetAddress.getByAddress(adresse);
+        } catch (UnknownHostException e) {
+            return null;
+        }
     }
 }

@@ -83,6 +83,26 @@ function libelleRole(role) {
   return LIBELLES_ROLES[role] || role || '—';
 }
 
+function nomUtilisateurAudit(evenement, utilisateurs) {
+  const nom = evenement.utilisateurNom?.trim();
+  if (nom) return nom;
+
+  if (evenement.action === 'CONNEXION_ECHOUEE' && evenement.entiteReference) {
+    return `Tentative : ${evenement.entiteReference}`;
+  }
+
+  if (evenement.utilisateurId != null) {
+    const utilisateur = utilisateurs.find((u) => String(u.id) === String(evenement.utilisateurId));
+    if (utilisateur) {
+      const nomComplet = `${utilisateur.prenom ?? ''} ${utilisateur.nom ?? ''}`.trim();
+      return nomComplet || utilisateur.email || `Utilisateur #${evenement.utilisateurId}`;
+    }
+    return `Utilisateur #${evenement.utilisateurId}`;
+  }
+
+  return 'Utilisateur non renseigné';
+}
+
 /** Route de la page liée à une entité, si le rôle courant peut y accéder. */
 function lienEntite(type, id, role) {
   const routes = {
@@ -255,15 +275,18 @@ export default function JournalAudit() {
     {
       key: 'utilisateurNom',
       label: 'Utilisateur',
-      cell: (e) => ({
-        principal: (
-          <span className="audit-utilisateur">
-            <Avatar utilisateur={{ nom: e.utilisateurNom, email: e.utilisateurNom }} />
-            <span>{e.utilisateurNom || 'Anonyme'}</span>
-          </span>
-        ),
-        secondaire: libelleRole(e.utilisateurRole),
-      }),
+      cell: (e) => {
+        const nom = nomUtilisateurAudit(e, utilisateurs);
+        return {
+          principal: (
+            <span className="audit-utilisateur">
+              <Avatar utilisateur={{ nom, email: nom }} />
+              <span>{nom}</span>
+            </span>
+          ),
+          secondaire: libelleRole(e.utilisateurRole),
+        };
+      },
     },
     {
       key: 'action',
@@ -299,8 +322,8 @@ export default function JournalAudit() {
         </span>
       ),
     },
-    { key: 'adresseIp', label: 'IP', priorite: 3, nowrap: true, render: (e) => e.adresseIp || '—' },
-  ], [role]);
+    { key: 'adresseIp', label: 'IP', priorite: 3, nowrap: true, render: (e) => e.adresseIp || 'IP non disponible' },
+  ], [role, utilisateurs]);
 
   function reinitialiser() {
     setParams(new URLSearchParams(), { replace: true });
@@ -525,14 +548,14 @@ export default function JournalAudit() {
                 <>
                   <dl className="audit-details">
                     <div className="audit-champ"><dt>Date et heure</dt><dd>{horodatage(selection.dateEvenement)}</dd></div>
-                    <div className="audit-champ"><dt>Utilisateur</dt><dd>{selection.utilisateurNom || 'Anonyme'}</dd></div>
+                    <div className="audit-champ"><dt>Utilisateur</dt><dd>{nomUtilisateurAudit(selection, utilisateurs)}</dd></div>
                     <div className="audit-champ"><dt>Rôle</dt><dd>{libelleRole(selection.utilisateurRole)}</dd></div>
                     <div className="audit-champ"><dt>Action</dt><dd>{selection.actionLibelle || selection.action}</dd></div>
                     <div className="audit-champ"><dt>Catégorie</dt><dd>{selection.categorieLibelle || selection.categorie || '—'}</dd></div>
                     <div className="audit-champ"><dt>Entité</dt><dd>{selection.entiteType || '—'}</dd></div>
                     <div className="audit-champ"><dt>Référence</dt><dd>{selection.entiteReference || '—'}</dd></div>
                     <div className="audit-champ"><dt>Résultat</dt><dd>{selection.resultatLibelle || selection.resultat}</dd></div>
-                    <div className="audit-champ"><dt>Adresse IP</dt><dd>{selection.adresseIp || '—'}</dd></div>
+                    <div className="audit-champ"><dt>Adresse IP</dt><dd>{selection.adresseIp || 'IP non disponible'}</dd></div>
                     <div className="audit-champ"><dt>Request ID</dt><dd>{selection.requestId || '—'}</dd></div>
                     <div className="audit-champ"><dt>Détails</dt><dd>{selection.details || '—'}</dd></div>
                   </dl>

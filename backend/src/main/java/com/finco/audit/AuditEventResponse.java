@@ -44,7 +44,7 @@ public record AuditEventResponse(
                 e.getDetails(),
                 e.getResultat() != null ? e.getResultat().name() : null,
                 e.getResultat() != null ? e.getResultat().libelle() : null,
-                e.getAdresseIp(),
+                ContexteRequete.adresseIpValide(e.getAdresseIp()),
                 e.getRequestId());
     }
 }

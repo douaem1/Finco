@@ -79,6 +79,42 @@ class AuditServiceTest {
     }
 
     @Test
+    void adresseIp_ignoreEnteteInvalideEtConserveUneAdresseValide() {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        requete.setRemoteAddr("127.0.0.1");
+        requete.addHeader("X-Forwarded-For", "pas-une-ip");
+
+        assertEquals("127.0.0.1", ContexteRequete.adresseIp(requete));
+    }
+
+    @Test
+    void adresseIp_accepteLesAdressesIpv6EtIgnoreLesValeursInvalides() {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        requete.setRemoteAddr("10.0.0.2");
+        requete.addHeader("X-Forwarded-For", "invalide, 2001:db8::1");
+
+        assertEquals("2001:db8::1", ContexteRequete.adresseIp(requete));
+    }
+
+    @Test
+    void adresseIp_neRetournePasUneAdresseSocketInvalide() {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        requete.setRemoteAddr("999.1.1.1");
+
+        assertNull(ContexteRequete.adresseIp(requete));
+    }
+
+    @Test
+    void reponseAudit_masqueUneAdresseIpHistoriqueInvalide() {
+        AuditEvent evenement = AuditEvent.builder()
+                .action(ActionAudit.PIECE_CREEE)
+                .adresseIp("localhost")
+                .build();
+
+        assertNull(AuditEventResponse.depuis(evenement).adresseIp());
+    }
+
+    @Test
     void enregistrer_resoutUtilisateurIpEtRequestId() {
         Utilisateur sara = utilisateur(5L, "Sara Bennani", Role.COMPTABLE);
         when(utilisateurRepository.findByEmail("comptable@finco.ma")).thenReturn(Optional.of(sara));
