@@ -83,6 +83,26 @@ function libelleRole(role) {
   return LIBELLES_ROLES[role] || role || '—';
 }
 
+function nomUtilisateurAudit(evenement, utilisateurs) {
+  const nom = evenement.utilisateurNom?.trim();
+  if (nom) return nom;
+
+  if (evenement.action === 'CONNEXION_ECHOUEE' && evenement.entiteReference) {
+    return `Tentative : ${evenement.entiteReference}`;
+  }
+
+  if (evenement.utilisateurId != null) {
+    const utilisateur = utilisateurs.find((u) => String(u.id) === String(evenement.utilisateurId));
+    if (utilisateur) {
+      const nomComplet = `${utilisateur.prenom ?? ''} ${utilisateur.nom ?? ''}`.trim();
+      return nomComplet || utilisateur.email || `Utilisateur #${evenement.utilisateurId}`;
+    }
+    return `Utilisateur #${evenement.utilisateurId}`;
+  }
+
+  return 'Utilisateur non renseigné';
+}
+
 /** Route de la page liée à une entité, si le rôle courant peut y accéder. */
 function lienEntite(type, id, role) {
   const routes = {
@@ -255,15 +275,18 @@ export default function JournalAudit() {
     {
       key: 'utilisateurNom',
       label: 'Utilisateur',
-      cell: (e) => ({
-        principal: (
-          <span className="audit-utilisateur">
-            <Avatar utilisateur={{ nom: e.utilisateurNom, email: e.utilisateurNom }} />
-            <span>{e.utilisateurNom || 'Anonyme'}</span>
-          </span>
-        ),
-        secondaire: libelleRole(e.utilisateurRole),
-      }),
+      cell: (e) => {
+        const nom = nomUtilisateurAudit(e, utilisateurs);
+        return {
+          principal: (
+            <span className="audit-utilisateur">
+              <Avatar utilisateur={{ nom, email: nom }} />
+              <span>{nom}</span>
+            </span>
+          ),
+          secondaire: libelleRole(e.utilisateurRole),
+        };
+      },
     },
     {
       key: 'action',
@@ -299,8 +322,8 @@ export default function JournalAudit() {
         </span>
       ),
     },
-    { key: 'adresseIp', label: 'IP', priorite: 3, nowrap: true, render: (e) => e.adresseIp || '—' },
-  ], [role]);
+    { key: 'adresseIp', label: 'IP', priorite: 3, nowrap: true, render: (e) => e.adresseIp || 'IP non disponible' },
+  ], [role, utilisateurs]);
 
   function reinitialiser() {
     setParams(new URLSearchParams(), { replace: true });
@@ -311,8 +334,15 @@ export default function JournalAudit() {
     [selection],
   );
 
+  const totalEvenements = Number(stats?.total) || 0;
+  const echecs = Number(stats?.echecs) || 0;
+  const reussites = Math.max(totalEvenements - echecs, 0);
+  const tauxReussite = totalEvenements > 0
+    ? Math.round((reussites / totalEvenements) * 100)
+    : 0;
+
   const menuExport = (
-    <ExportMenu options={[
+    <ExportMenu className="admin-export" options={[
       { format: 'pdf', endpoint: '/admin/audit/export/pdf', params: parametres },
       { format: 'csv', endpoint: '/admin/audit/export/csv', params: parametres },
     ]} />
@@ -328,24 +358,73 @@ export default function JournalAudit() {
 
       <section className="audit-resume" aria-label="Synthèse de la période">
         <div className="audit-kpi">
-          <small>Événements</small>
-          <strong>{stats ? stats.total : '—'}</strong>
+          <div className="audit-kpi-entete">
+            <small>Événements</small>
+            <span className="audit-kpi-icone"><Icone nom="journal" taille={17} /></span>
+          </div>
+          <strong>{stats ? totalEvenements : '—'}</strong>
+          <span className="audit-kpi-note">Sur la période sélectionnée</span>
         </div>
-        <div className={`audit-kpi${stats && stats.echecs > 0 ? ' danger' : ''}`}>
-          <small>Échecs</small>
-          <strong>{stats ? stats.echecs : '—'}</strong>
+        <div className={`audit-kpi${stats && echecs > 0 ? ' danger' : ''}`}>
+          <div className="audit-kpi-entete">
+            <small>Échecs</small>
+            <span className="audit-kpi-icone"><Icone nom="croix" taille={17} /></span>
+          </div>
+          <strong>{stats ? echecs : '—'}</strong>
+          <span className="audit-kpi-note">{stats ? `${tauxReussite}% de réussite` : 'Résultat des actions'}</span>
         </div>
         <div className="audit-kpi">
-          <small>Utilisateur le plus actif</small>
-          <strong>{stats?.utilisateurPlusActif || '—'}</strong>
+          <div className="audit-kpi-entete">
+            <small>Utilisateur le plus actif</small>
+            <span className="audit-kpi-icone"><Icone nom="utilisateurs" taille={17} /></span>
+          </div>
+          <strong className="audit-kpi-texte" title={stats?.utilisateurPlusActif || undefined}>
+            {stats?.utilisateurPlusActif || '—'}
+          </strong>
+          <span className="audit-kpi-note">Activité sur la période</span>
         </div>
         <div className="audit-kpi">
-          <small>Catégorie principale</small>
-          <strong>{stats?.categoriePrincipaleLibelle || '—'}</strong>
+          <div className="audit-kpi-entete">
+            <small>Catégorie principale</small>
+            <span className="audit-kpi-icone"><Icone nom="balance" taille={17} /></span>
+          </div>
+          <strong className="audit-kpi-texte">{stats?.categoriePrincipaleLibelle || '—'}</strong>
+          <span className="audit-kpi-note">Catégorie la plus fréquente</span>
+        </div>
+      </section>
+
+      <section className="audit-reussite" aria-label="Répartition des résultats">
+        <div className="audit-reussite-entete">
+          <div>
+            <span className="audit-sur-titre">ÉTAT DES ÉVÉNEMENTS</span>
+            <h2>Résultats de la période</h2>
+          </div>
+          <strong>{stats ? `${tauxReussite}%` : '—'}</strong>
+        </div>
+        <div
+          className="audit-reussite-barre"
+          role="progressbar"
+          aria-label="Taux de réussite des événements"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={stats ? tauxReussite : 0}
+        >
+          <span style={{ width: `${stats ? tauxReussite : 0}%` }} />
+        </div>
+        <div className="audit-reussite-legende">
+          <span><i className="succes" /> {stats ? `${reussites} réussis` : '— réussis'}</span>
+          <span><i className="echec" /> {stats ? `${echecs} échoués` : '— échoués'}</span>
         </div>
       </section>
 
       <section className="audit-filtres" aria-label="Filtres du journal">
+        <div className="audit-filtres-entete">
+          <div>
+            <span className="audit-sur-titre">EXPLORER LES DONNÉES</span>
+            <h2>Filtrer les événements</h2>
+          </div>
+          <span className="audit-filtres-aide">Combinez période, utilisateur et action pour affiner la liste.</span>
+        </div>
         <Field id="audit-periode" label="Période">
           {({ id }) => (
             <select id={id} className="input" value={filtres.periode} onChange={(e) => majFiltre('periode', e.target.value)}>
@@ -414,32 +493,45 @@ export default function JournalAudit() {
         <div className="audit-filtres-actions">
           <BasculeDensite />
           <MenuColonnes storageKey="journal-audit" colonnes={colonnes} />
-          <Button variant="secondary" type="button" onClick={reinitialiser}>Réinitialiser</Button>
+          <Button variant="secondary" type="button" onClick={reinitialiser}>
+            <Icone nom="croix" taille={15} /> Réinitialiser
+          </Button>
         </div>
       </section>
 
-      <AsyncState
-        loading={chargement}
-        error={erreur ? erreur : ''}
-        onRetry={charger}
-        empty={!chargement && !erreur && donnees.content.length === 0}
-        emptyTitle="Aucun événement pour ces filtres"
-        emptyDescription="Ajustez la période ou réinitialisez les filtres."
-      >
-        <DataTable
-          columns={colonnes}
-          rows={donnees.content}
-          mode="server"
-          storageKey="journal-audit"
-          onRowClick={setSelection}
-          empty="Aucun événement pour ces filtres."
-        />
-        <Pagination
-          page={filtres.page + 1}
-          pageCount={donnees.totalPages}
-          onPageChange={(p) => majFiltre('page', p - 1)}
-        />
-      </AsyncState>
+      <section className="audit-table-panel" aria-label="Événements du journal">
+        <header className="audit-table-entete">
+          <div>
+            <span className="audit-sur-titre">JOURNAL IMMUTABLE</span>
+            <h2>Événements récents</h2>
+          </div>
+          <span className="audit-total-lignes">
+            {donnees.totalElements} résultat{donnees.totalElements > 1 ? 's' : ''}
+          </span>
+        </header>
+        <AsyncState
+          loading={chargement}
+          error={erreur ? erreur : ''}
+          onRetry={charger}
+          empty={!chargement && !erreur && donnees.content.length === 0}
+          emptyTitle="Aucun événement pour ces filtres"
+          emptyDescription="Ajustez la période ou réinitialisez les filtres."
+        >
+          <DataTable
+            columns={colonnes}
+            rows={donnees.content}
+            mode="server"
+            storageKey="journal-audit"
+            onRowClick={setSelection}
+            empty="Aucun événement pour ces filtres."
+          />
+          <Pagination
+            page={filtres.page + 1}
+            pageCount={donnees.totalPages}
+            onPageChange={(p) => majFiltre('page', p - 1)}
+          />
+        </AsyncState>
+      </section>
 
       <Dialog.Root open={Boolean(selection)} onOpenChange={(ouvert) => { if (!ouvert) setSelection(null); }}>
         <Dialog.Portal>
@@ -456,14 +548,14 @@ export default function JournalAudit() {
                 <>
                   <dl className="audit-details">
                     <div className="audit-champ"><dt>Date et heure</dt><dd>{horodatage(selection.dateEvenement)}</dd></div>
-                    <div className="audit-champ"><dt>Utilisateur</dt><dd>{selection.utilisateurNom || 'Anonyme'}</dd></div>
+                    <div className="audit-champ"><dt>Utilisateur</dt><dd>{nomUtilisateurAudit(selection, utilisateurs)}</dd></div>
                     <div className="audit-champ"><dt>Rôle</dt><dd>{libelleRole(selection.utilisateurRole)}</dd></div>
                     <div className="audit-champ"><dt>Action</dt><dd>{selection.actionLibelle || selection.action}</dd></div>
                     <div className="audit-champ"><dt>Catégorie</dt><dd>{selection.categorieLibelle || selection.categorie || '—'}</dd></div>
                     <div className="audit-champ"><dt>Entité</dt><dd>{selection.entiteType || '—'}</dd></div>
                     <div className="audit-champ"><dt>Référence</dt><dd>{selection.entiteReference || '—'}</dd></div>
                     <div className="audit-champ"><dt>Résultat</dt><dd>{selection.resultatLibelle || selection.resultat}</dd></div>
-                    <div className="audit-champ"><dt>Adresse IP</dt><dd>{selection.adresseIp || '—'}</dd></div>
+                    <div className="audit-champ"><dt>Adresse IP</dt><dd>{selection.adresseIp || 'IP non disponible'}</dd></div>
                     <div className="audit-champ"><dt>Request ID</dt><dd>{selection.requestId || '—'}</dd></div>
                     <div className="audit-champ"><dt>Détails</dt><dd>{selection.details || '—'}</dd></div>
                   </dl>

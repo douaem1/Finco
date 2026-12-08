@@ -172,6 +172,30 @@ export default function Budgets() {
     donneesFiltrees.reduce((sum, b) => sum + Number(b.montantPrevu || 0), 0),
     [donneesFiltrees]
   );
+  const centresCouverts = useMemo(
+    () => new Set(donneesFiltrees.map((budget) => budget.codeCenter).filter(Boolean)).size,
+    [donneesFiltrees],
+  );
+  const exercicesCouverts = useMemo(
+    () => new Set(donneesFiltrees.map((budget) => budget.annee)).size,
+    [donneesFiltrees],
+  );
+  const budgetsParCentre = useMemo(() => {
+    const parCentre = new Map();
+    donneesFiltrees.forEach((budget) => {
+      const code = budget.codeCenter || budget.libelleCenter;
+      if (!code) return;
+      const centre = parCentre.get(code) || {
+        code,
+        libelle: budget.libelleCenter || '',
+        montant: 0,
+      };
+      centre.montant += Number(budget.montantPrevu) || 0;
+      parCentre.set(code, centre);
+    });
+    return [...parCentre.values()].sort((a, b) => b.montant - a.montant);
+  }, [donneesFiltrees]);
+  const montantMaxCentre = Math.max(1, ...budgetsParCentre.map((centre) => centre.montant));
 
   const colonnes = [
     {
@@ -189,8 +213,26 @@ export default function Budgets() {
       label: 'Exercice',
       sortable: true,
       nowrap: true,
-      priorite: 2,
+      priorite: 1,
       render: (b) => <span className="chiffres">{b.annee}</span>,
+    },
+    {
+      key: 'partBudget',
+      label: 'Part du total',
+      numeric: true,
+      priorite: 3,
+      render: (b) => {
+        const part = totalPrevu > 0 ? (Number(b.montantPrevu || 0) / totalPrevu) * 100 : 0;
+        const partAffichee = Math.round(part);
+        return (
+          <div className="budget-part">
+            <strong>{partAffichee}%</strong>
+            <span className="budget-part-barre" role="meter" aria-label={`Part du total pour ${b.codeCenter}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, partAffichee)}>
+              <span style={{ width: `${Math.min(100, Math.max(0, part))}%` }} />
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'montantPrevu',
@@ -220,7 +262,7 @@ export default function Budgets() {
   }
 
   return (
-    <section>
+    <section className="module-controleur module-budgets">
       <PageHeader
         title="Budgets CO"
         description="Budgets prévisionnels par centre de coûts et par exercice."
@@ -241,13 +283,57 @@ export default function Budgets() {
           ? 'Créez d\'abord des centres de coûts pour pouvoir leur affecter un budget.'
           : 'Définissez des budgets prévisionnels pour chaque centre de coûts et exercice.'}
         emptyAction={peutModifier && centres.length > 0
-          ? <Button type="button" onClick={ouvrirCreation}>Créer le premier budget</Button>
+          ? <Button type="button" onClick={ouvrirCreation}><Icone nom="plus" taille={18} /> Créer le premier budget</Button>
           : undefined}
       >
-        <div className="carte-resume">
-          <div className="carte-resume-item"><small>Budgets affichés</small>{donneesFiltrees.length}</div>
-          <div className="carte-resume-item accent"><small>Total prévu</small><Amount value={totalPrevu} /></div>
+        <div className="controleur-metrics">
+          <article className="controleur-metric">
+            <span className="controleur-metric-icon"><Icone nom="balance" taille={19} /></span>
+            <div><small>Budgets affichés</small><strong>{donneesFiltrees.length}</strong></div>
+          </article>
+          <article className="controleur-metric accent">
+            <span className="controleur-metric-icon"><Icone nom="comptes" taille={19} /></span>
+            <div><small>Total prévu</small><strong><Amount value={totalPrevu} /></strong></div>
+          </article>
+          <article className="controleur-metric soft">
+            <span className="controleur-metric-icon"><Icone nom="centres" taille={19} /></span>
+            <div><small>Centres couverts</small><strong>{centresCouverts}</strong></div>
+          </article>
+          <article className="controleur-metric">
+            <span className="controleur-metric-icon"><Icone nom="calendrier" taille={19} /></span>
+            <div><small>Exercices représentés</small><strong>{exercicesCouverts}</strong></div>
+          </article>
         </div>
+
+        {budgetsParCentre.length > 0 && (
+          <article className="controleur-graphique budget-graphique">
+            <header className="controleur-graphique-entete">
+              <div>
+                <span className="controleur-sur-titre">ENVELOPPES PRÉVISIONNELLES</span>
+                <h2>Principaux budgets par centre</h2>
+                <p className="texte-secondaire">Les six enveloppes les plus élevées, cumulées selon les filtres appliqués.</p>
+              </div>
+              <span className="controleur-graphique-total">{budgetsParCentre.length} centre{budgetsParCentre.length > 1 ? 's' : ''}</span>
+            </header>
+            <div className="budget-barres">
+              {budgetsParCentre.slice(0, 6).map((centre) => {
+                const part = Math.max(0, (centre.montant / montantMaxCentre) * 100);
+                return (
+                  <div className="budget-barre-ligne" key={centre.code}>
+                    <div className="budget-barre-libelle">
+                      <strong>{centre.code}</strong>
+                      <span>{centre.libelle}</span>
+                    </div>
+                    <span className="budget-barre-piste" role="meter" aria-label={`Budget cumulé ${centre.code}`} aria-valuemin={0} aria-valuemax={montantMaxCentre} aria-valuenow={centre.montant}>
+                      <span style={{ width: `${part}%` }} />
+                    </span>
+                    <strong className="budget-barre-montant"><Amount value={centre.montant} /></strong>
+                  </div>
+                );
+              })}
+            </div>
+          </article>
+        )}
 
         <div className="panneau">
           <SearchToolbar

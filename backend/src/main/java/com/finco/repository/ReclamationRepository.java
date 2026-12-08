@@ -8,4 +8,5 @@ import java.util.List;
 public interface ReclamationRepository extends JpaRepository<Reclamation, Long> {
     List<Reclamation> findAllByOrderByDateMiseAJourDesc();
     List<Reclamation> findByAuteurIdOrderByDateMiseAJourDesc(Long auteurId);
+    boolean existsBySujet(String sujet);
 }

@@ -1,9 +1,11 @@
 package com.finco.dashboard;
 
+import com.finco.dashboard.dto.AdminDashboardDto;
 import com.finco.dashboard.dto.ControleurDashboardDto;
 import com.finco.entity.Budget;
 import com.finco.entity.CentreCout;
 import com.finco.entity.Exercice;
+import com.finco.entity.enums.Role;
 import com.finco.repository.BudgetRepository;
 import com.finco.repository.CompteGeneralRepository;
 import com.finco.repository.ExerciceRepository;
@@ -75,5 +77,35 @@ class DashboardServiceTest {
         assertEquals(1, result.centres().size());
         assertEquals(12, result.monthly().size());
         assertEquals(BigDecimal.ZERO.setScale(2), result.monthly().get(0).expenses());
+    }
+
+    @Test
+    void adminRetourneLesIndicateursEtSeriesDeGestion() {
+        Exercice exercice = new Exercice(2026, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+        when(exerciceRepository.findById(1L)).thenReturn(Optional.of(exercice));
+        when(utilisateurRepository.compterParRoleEtStatut()).thenReturn(List.<Object[]>of(
+                new Object[]{Role.ADMIN, true, 1L},
+                new Object[]{Role.COMPTABLE, false, 1L}));
+        when(compteRepository.compterParClasse()).thenReturn(List.<Object[]>of(
+                new Object[]{1, 1L},
+                new Object[]{6, 1L}));
+        when(pieceRepository.countByDateEcritureBetweenAndValideeTrue(exercice.getDateDebut(), exercice.getDateFin()))
+                .thenReturn(3L);
+        when(pieceRepository.compterParMois(exercice.getDateDebut(), exercice.getDateFin()))
+                .thenReturn(List.<Object[]>of(new Object[]{1, 2L, 1L}, new Object[]{3, 1L, 2L}));
+
+        AdminDashboardDto result = service.admin(1L, null, null, null);
+
+        assertEquals(2, result.kpis().get("utilisateurs").value().intValue());
+        assertEquals(1, result.kpis().get("utilisateursActifs").value().intValue());
+        assertEquals(1, result.kpis().get("utilisateursDesactives").value().intValue());
+        assertEquals(2, result.kpis().get("comptesGeneraux").value().intValue());
+        assertEquals(3, result.kpis().get("ecrituresBrouillon").value().intValue());
+        assertEquals(1L, result.usersByRole().get("ADMIN"));
+        assertEquals(1L, result.usersByStatus().get("DESACTIVE"));
+        assertEquals(1L, result.accountsByClass().get(6));
+        assertEquals(12, result.entriesByMonth().size());
+        assertEquals(2, result.entriesByMonth().get(0).entriesValidated());
+        assertEquals(2, result.entriesByMonth().get(2).entriesDraft());
     }
 }

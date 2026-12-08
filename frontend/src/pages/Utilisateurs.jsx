@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { creerUtilisateur, listerUtilisateurs, modifierUtilisateur, supprimerUtilisateur } from '../services/utilisateurApi';
 import { erreursParChamp, messageErreur } from '../services/api';
-import { LIBELLES_ROLES } from '../utils/format';
+import { getInitial, LIBELLES_ROLES } from '../utils/format';
 import MessageErreur from '../components/MessageErreur';
 import Icone from '../components/Icone';
 import PageHeader from '../components/ui/PageHeader';
@@ -17,6 +17,13 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/ToastRegion';
 
 const OPTIONS_ROLES = Object.entries(LIBELLES_ROLES).map(([value, label]) => ({ value, label }));
+const ICONES_ROLES = {
+  ADMIN: 'verrou',
+  COMPTABLE: 'comptes',
+  CONTROLEUR: 'rapport',
+  DIRECTEUR_FINANCIER: 'balance',
+};
+const FORMAT_NOMBRE = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 
 const roleLabel = (role) => LIBELLES_ROLES[role] || role;
 
@@ -27,6 +34,7 @@ export default function Utilisateurs() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [roleFiltre, setRoleFiltre] = useState('');
   const [modale, setModale] = useState(false);
   const [enCours, setEnCours] = useState(null);
   const [aSupprimer, setASupprimer] = useState(null);
@@ -108,16 +116,38 @@ export default function Utilisateurs() {
   }
 
   const filtre = recherche.trim().toLowerCase();
-  const visibles = useMemo(() => utilisateurs.filter((u) => !filtre || `${u.nom} ${u.prenom} ${u.email} ${u.role}`.toLowerCase().includes(filtre)), [utilisateurs, filtre]);
+  const statistiques = useMemo(() => {
+    const roles = Object.fromEntries(OPTIONS_ROLES.map(({ value }) => [value, 0]));
+    let actifs = 0;
+    utilisateurs.forEach((u) => {
+      if (u.actif) actifs += 1;
+      if (Object.prototype.hasOwnProperty.call(roles, u.role)) roles[u.role] += 1;
+    });
+    return {
+      actifs,
+      desactives: utilisateurs.length - actifs,
+      roles,
+      rolesRenseignes: Object.values(roles).filter((nombre) => nombre > 0).length,
+    };
+  }, [utilisateurs]);
+  const visibles = useMemo(() => utilisateurs.filter((u) => {
+    const correspondRecherche = !filtre || `${u.nom} ${u.prenom} ${u.email} ${u.role}`.toLowerCase().includes(filtre);
+    return correspondRecherche && (!roleFiltre || u.role === roleFiltre);
+  }), [utilisateurs, filtre, roleFiltre]);
 
   const colonnes = [
     {
       key: 'nom',
       label: 'Utilisateur',
       sortable: true,
-      cell: (u) => ({ principal: <strong>{u.prenom} {u.nom}</strong>, secondaire: u.email }),
+      render: (u) => (
+        <span className="utilisateur-identite">
+          <span className="utilisateur-avatar" aria-hidden="true">{getInitial(u)}</span>
+          <span className="utilisateur-identite-texte"><strong>{u.prenom} {u.nom}</strong><small>{u.email}</small></span>
+        </span>
+      ),
     },
-    { key: 'role', label: 'Rôle', priorite: 2, render: (u) => roleLabel(u.role) },
+    { key: 'role', label: 'Rôle', priorite: 2, render: (u) => <span className={`utilisateur-role-badge role-${u.role.toLowerCase()}`}>{roleLabel(u.role)}</span> },
     { key: 'actif', label: 'Statut', priorite: 3, render: (u) => <StatusBadge status={u.actif ? 'OUVERT' : 'CLOTURE'} label={u.actif ? 'Actif' : 'Désactivé'} /> },
     {
       key: 'actions',
@@ -137,19 +167,76 @@ export default function Utilisateurs() {
   ];
 
   return (
-    <section className="pile-large">
+    <section className="pile-large utilisateurs-page">
       <PageHeader
         title="Gestion des utilisateurs"
-        description="Gérez les comptes, les rôles et l’accès à FinCo."
-        actions={<Button type="button" onClick={ouvrirCreation}><Icone nom="plus" taille={18} /> Nouvel utilisateur</Button>}
+        description="Gérez les comptes, les rôles et les accès à FinCo depuis un espace centralisé."
+        actions={(
+          <Button type="button" onClick={ouvrirCreation}>
+            <span className="utilisateurs-create-icon"><Icone nom="plus" taille={19} /></span>
+            <span className="utilisateurs-create-copy"><strong>Nouvel utilisateur</strong><small>Créer un accès</small></span>
+            <Icone nom="fleche" taille={18} className="utilisateurs-create-arrow" />
+          </Button>
+        )}
       />
       <AsyncState loading={chargement} error={erreur} onRetry={charger}>
-        <div className="panneau pile">
+        <div className="utilisateurs-stats" aria-label="Résumé des utilisateurs">
+          <article className="utilisateurs-stat">
+            <span className="utilisateurs-stat-icon"><Icone nom="utilisateurs" taille={20} /></span>
+            <div><span>Comptes au total</span><strong>{FORMAT_NOMBRE.format(utilisateurs.length)}</strong></div>
+          </article>
+          <article className="utilisateurs-stat utilisateurs-stat-actif">
+            <span className="utilisateurs-stat-icon"><Icone nom="valide" taille={20} /></span>
+            <div><span>Comptes actifs</span><strong>{FORMAT_NOMBRE.format(statistiques.actifs)}</strong></div>
+          </article>
+          <article className="utilisateurs-stat utilisateurs-stat-desactive">
+            <span className="utilisateurs-stat-icon"><Icone nom="verrou" taille={20} /></span>
+            <div><span>Accès désactivés</span><strong>{FORMAT_NOMBRE.format(statistiques.desactives)}</strong></div>
+          </article>
+          <article className="utilisateurs-stat utilisateurs-stat-roles">
+            <span className="utilisateurs-stat-icon"><Icone nom="rapport" taille={20} /></span>
+            <div><span>Rôles représentés</span><strong>{statistiques.rolesRenseignes} <small>/ {OPTIONS_ROLES.length}</small></strong></div>
+          </article>
+        </div>
+
+        <section className="carte utilisateurs-repartition" aria-labelledby="utilisateurs-repartition-titre">
+          <header className="utilisateurs-section-header">
+            <div>
+              <h2 id="utilisateurs-repartition-titre">Répartition par rôle</h2>
+              <p className="texte-secondaire">Sélectionnez un rôle pour filtrer la liste.</p>
+            </div>
+            {roleFiltre && (
+              <button type="button" className="utilisateurs-reset-filtre" onClick={() => setRoleFiltre('')}>
+                Tous les rôles
+              </button>
+            )}
+          </header>
+          <div className="utilisateurs-role-grid" role="group" aria-label="Filtrer les utilisateurs par rôle">
+            {OPTIONS_ROLES.map(({ value, label }) => (
+              <button
+                type="button"
+                key={value}
+                className={`utilisateurs-role-card${roleFiltre === value ? ' actif' : ''}`}
+                aria-pressed={roleFiltre === value}
+                aria-label={`${label} : ${statistiques.roles[value]} utilisateur${statistiques.roles[value] === 1 ? '' : 's'}`}
+                onClick={() => setRoleFiltre((courant) => courant === value ? '' : value)}
+              >
+                <span className={`utilisateurs-role-icon role-${value.toLowerCase()}`}><Icone nom={ICONES_ROLES[value]} taille={18} /></span>
+                <span className="utilisateurs-role-copy"><strong>{label}</strong><small>{statistiques.roles[value]} utilisateur{statistiques.roles[value] === 1 ? '' : 's'}</small></span>
+                <Icone nom="fleche" taille={16} className="utilisateurs-role-arrow" />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div className="carte utilisateurs-table">
           <SearchToolbar
             value={recherche}
             onChange={setRecherche}
             placeholder="Rechercher par nom, email ou rôle…"
             resultCount={`${visibles.length} utilisateur${visibles.length > 1 ? 's' : ''}`}
+            chips={roleFiltre ? [{ label: roleLabel(roleFiltre), onRemove: () => setRoleFiltre('') }] : []}
+            onReset={() => { setRecherche(''); setRoleFiltre(''); }}
             actions={<><BasculeDensite /><MenuColonnes storageKey="utilisateurs" colonnes={colonnes} /></>}
           />
           <DataTable columns={colonnes} rows={visibles} storageKey="utilisateurs" empty="Aucun utilisateur ne correspond à cette recherche." />

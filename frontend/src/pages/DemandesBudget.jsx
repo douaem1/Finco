@@ -11,6 +11,7 @@ import Combobox from '../components/ui/Combobox';
 import CrudModal from '../components/ui/CrudModal';
 import MessageErreur from '../components/MessageErreur';
 import Amount from '../components/ui/Amount';
+import Icone from '../components/Icone';
 import { useToast } from '../components/ui/ToastRegion';
 
 const STATUTS = {
@@ -113,9 +114,12 @@ export default function DemandesBudget() {
   const budgetsDisponibles = budgets.filter((budget) => !demandes.some(
     (demande) => demande.budgetId === budget.id && demande.statut === 'EN_ATTENTE',
   ));
+  const nombreEnAttente = demandes.filter((demande) => demande.statut === 'EN_ATTENTE').length;
+  const nombreApprouvees = demandes.filter((demande) => demande.statut === 'APPROUVEE').length;
+  const nombreRefusees = demandes.filter((demande) => demande.statut === 'REFUSEE').length;
 
   return (
-    <section>
+    <section className={estControleur ? 'module-controleur module-demandes-budget' : undefined}>
       <PageHeader
         title="Demandes d’augmentation"
         description={estControleur
@@ -143,6 +147,22 @@ export default function DemandesBudget() {
           ? <Button type="button" onClick={ouvrirCreation}>Créer une demande</Button>
           : undefined}
       >
+        {estControleur && (
+          <div className="controleur-metrics">
+            <article className="controleur-metric warning">
+              <span className="controleur-metric-icon"><Icone nom="horloge" taille={19} /></span>
+              <div><small>À examiner</small><strong>{nombreEnAttente}</strong></div>
+            </article>
+            <article className="controleur-metric">
+              <span className="controleur-metric-icon"><Icone nom="valide" taille={19} /></span>
+              <div><small>Approuvées</small><strong>{nombreApprouvees}</strong></div>
+            </article>
+            <article className="controleur-metric danger">
+              <span className="controleur-metric-icon"><Icone nom="croix" taille={19} /></span>
+              <div><small>Refusées</small><strong>{nombreRefusees}</strong></div>
+            </article>
+          </div>
+        )}
         <div className="gestion-liste">
           {demandes.map((demande) => (
             <article className="gestion-carte" key={demande.id}>

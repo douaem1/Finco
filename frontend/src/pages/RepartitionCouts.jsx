@@ -67,33 +67,55 @@ export default function RepartitionCouts() {
   ];
 
   return (
-    <section className="pile-large">
+    <section className="pile-large module-controleur module-repartition">
       <PageHeader title="Répartition des coûts" description="Ventilez les charges auxiliaires validées selon les clés des centres principaux." />
       {succes && <p className="message-succes" role="status">{succes}</p>}
       <AsyncState loading={chargement} error={erreur} onRetry={chargerDonnees}>
-        <div className="panneau panneau-actions">
-          <Field id="repartition-periode" label="Période">
-            {(props) => <input className="input" type="month" value={periode} onChange={(e) => setPeriode(e.target.value)} {...props} />}
-          </Field>
-          <div>
-            <p className="texte-secondaire">Les charges nettes de classe 6 proviennent des écritures validées de la période.</p>
+        <div className="panneau controleur-operation">
+          <div className="controleur-operation-info">
+            <span className="controleur-operation-icon"><Icone nom="repartition" taille={22} /></span>
+            <div>
+              <span className="controleur-sur-titre">CALCUL ANALYTIQUE</span>
+              <h2>Répartir les charges auxiliaires</h2>
+              <p>Les charges nettes de classe 6 sont calculées à partir des écritures validées de la période.</p>
+            </div>
+          </div>
+          <div className="controleur-operation-commandes">
+            <Field id="repartition-periode" label="Période à traiter">
+              {(props) => <input className="input" type="month" value={periode} onChange={(e) => setPeriode(e.target.value)} {...props} />}
+            </Field>
             <Button type="button" onClick={lancerCalcul} loading={action} disabled={!periode || dejaCalculee}>
               <Icone nom="repartition" taille={18} /> {action ? 'Calcul…' : dejaCalculee ? 'Période déjà répartie' : 'Calculer la répartition'}
             </Button>
           </div>
         </div>
         {dejaCalculee ? (
-          <div className="panneau">
-            <div className="barre-outils">
-              <h2>Imputations de {periode}</h2>
-              <strong>Total réparti : <Amount value={total} /></strong>
-              <div className="ui-search-toolbar-actions">
-                <BasculeDensite />
-                <MenuColonnes storageKey="repartition-couts" colonnes={colonnes} />
-              </div>
+          <>
+            <div className="controleur-metrics">
+              <article className="controleur-metric">
+                <span className="controleur-metric-icon"><Icone nom="repartition" taille={19} /></span>
+                <div><small>Imputations calculées</small><strong>{imputations.length}</strong></div>
+              </article>
+              <article className="controleur-metric accent">
+                <span className="controleur-metric-icon"><Icone nom="balance" taille={19} /></span>
+                <div><small>Montant total réparti</small><strong><Amount value={total} /></strong></div>
+              </article>
+              <article className="controleur-metric soft">
+                <span className="controleur-metric-icon"><Icone nom="calendrier" taille={19} /></span>
+                <div><small>Période traitée</small><strong>{periode}</strong></div>
+              </article>
             </div>
-            <DataTable columns={colonnes} rows={imputations} storageKey="repartition-couts" empty="Aucune imputation pour cette période." />
-          </div>
+            <div className="panneau controleur-repartition-resultats">
+              <div className="barre-outils">
+                <div><span className="controleur-sur-titre">RÉSULTAT DU CALCUL</span><h2>Imputations de {periode}</h2></div>
+                <div className="ui-search-toolbar-actions">
+                  <BasculeDensite />
+                  <MenuColonnes storageKey="repartition-couts" colonnes={colonnes} />
+                </div>
+              </div>
+              <DataTable columns={colonnes} rows={imputations} storageKey="repartition-couts" empty="Aucune imputation pour cette période." />
+            </div>
+          </>
         ) : (
           <EmptyState
             title="Aucune répartition enregistrée pour cette période."
