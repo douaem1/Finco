@@ -8,6 +8,9 @@ import DataTable, { BasculeDensite, MenuColonnes } from '../components/ui/DataTa
 import Amount from '../components/ui/Amount';
 import Button from '../components/ui/Button';
 import ExportButton from '../components/ui/ExportButton';
+import Icone from '../components/Icone';
+
+const MOIS_COURTS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
 
 export default function RapportsAnalytiques() {
   const [annee, setAnnee] = useState(new Date().getFullYear());
@@ -33,14 +36,46 @@ export default function RapportsAnalytiques() {
   const valeurMax = Math.max(1, ...(rapport?.evolution || []).flatMap((m) => [Number(m.charges), Number(m.produits)]));
 
   const colonnesCentres = useMemo(() => [
-    { key: 'code', label: 'Centre', cell: (centre) => ({ principal: centre.code, secondaire: centre.libelle }) },
-    { key: 'budget', label: 'Budget', numeric: true, render: (centre) => <Amount value={centre.budget} /> },
-    { key: 'reel', label: 'Réel', numeric: true, priorite: 2, render: (centre) => <Amount value={centre.reel} /> },
-    { key: 'ecart', label: 'Écart réel - budget', numeric: true, render: (centre) => <strong><Amount value={centre.ecart} /></strong> },
+    { key: 'code', label: 'Centre de coûts', sortable: true, priorite: 1, cell: (centre) => ({ principal: <span className="code-centre">{centre.code}</span>, secondaire: centre.libelle }) },
+    { key: 'budget', label: 'Budget', numeric: true, sortable: true, nowrap: true, priorite: 1, render: (centre) => <Amount value={centre.budget} /> },
+    { key: 'reel', label: 'Réel consommé', numeric: true, sortable: true, nowrap: true, priorite: 1, render: (centre) => <Amount value={centre.reel} /> },
+    {
+      key: 'consommation',
+      label: 'Consommation',
+      priorite: 2,
+      render: (centre) => {
+        const budget = Number(centre.budget) || 0;
+        const reel = Number(centre.reel) || 0;
+        if (budget <= 0) return <span className="rapport-consommation-indisponible">Non budgété</span>;
+        const taux = Math.max(0, (reel / budget) * 100);
+        const tauxVisuel = Math.min(100, taux);
+        return (
+          <div className={`rapport-consommation${taux > 100 ? ' depassement' : ''}`}>
+            <strong>{taux.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}%</strong>
+            <span className="rapport-consommation-barre" role="meter" aria-label={`Consommation du budget pour ${centre.code}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={tauxVisuel} aria-valuetext={`${taux.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}% du budget`}>
+              <span style={{ width: `${tauxVisuel}%` }} />
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'ecart',
+      label: 'Écart réel - budget',
+      numeric: true,
+      sortable: true,
+      nowrap: true,
+      priorite: 1,
+      render: (centre) => (
+        <strong className={`rapport-ecart${Number(centre.ecart) > 0 ? ' depassement' : ' favorable'}`}>
+          <Amount value={centre.ecart} />
+        </strong>
+      ),
+    },
   ], []);
 
   return (
-    <section className="pile-large">
+    <section className="pile-large module-controleur module-rapports">
       <PageHeader
         title="Rapports analytiques"
         description="Suivi des charges, produits et budgets à partir des écritures validées."
@@ -52,12 +87,12 @@ export default function RapportsAnalytiques() {
               <span className="champ-label">Exercice</span>
               <input className="input" type="number" min="2000" max="2099" value={annee} onChange={(e) => setAnnee(Number(e.target.value))} />
             </label>
-            <Button variant="secondary" type="button" onClick={recharger} loading={chargement}>Actualiser</Button>
-            <ExportButton endpoint="/rapports/analytique/export/pdf" format="pdf" params={{ annee }} />
+            <Button variant="secondary" type="button" onClick={recharger} loading={chargement}><Icone nom="actualiser" taille={16} /> Actualiser</Button>
+            <ExportButton endpoint="/rapports/analytique/export/pdf" format="pdf" params={{ annee }} className="rapport-export-pdf" />
           </>
         )}
       />
-      <p className="texte-secondaire">Dernière mise à jour : {derniereMaj ? derniereMaj.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</p>
+      <p className="controleur-maj"><Icone nom="horloge" taille={15} /> Dernière mise à jour : {derniereMaj ? derniereMaj.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</p>
       <AsyncState
         loading={chargement}
         error={erreur}
@@ -70,20 +105,41 @@ export default function RapportsAnalytiques() {
         {rapport && (
           <>
             <div className="kpis">
-              <article className="kpi"><p className="kpi-libelle">Charges comptabilisées</p><p className="kpi-valeur"><Amount value={rapport.totalCharges} /></p><p className="kpi-note">Débits des comptes de classe 6</p></article>
-              <article className="kpi"><p className="kpi-libelle">Produits comptabilisés</p><p className="kpi-valeur"><Amount value={rapport.totalProduits} /></p><p className="kpi-note">Crédits des comptes de classe 7</p></article>
-              <article className="kpi"><p className="kpi-libelle">Résultat analytique</p><p className="kpi-valeur"><Amount value={Number(rapport.totalProduits) - Number(rapport.totalCharges)} /></p><p className="kpi-note">Produits moins charges</p></article>
+              <article className="kpi"><span className="controleur-rapport-icone"><Icone nom="factures" taille={18} /></span><p className="kpi-libelle">Charges comptabilisées</p><p className="kpi-valeur"><Amount value={rapport.totalCharges} /></p><p className="kpi-note">Débits des comptes de classe 6</p></article>
+              <article className="kpi"><span className="controleur-rapport-icone"><Icone nom="paiements" taille={18} /></span><p className="kpi-libelle">Produits comptabilisés</p><p className="kpi-valeur"><Amount value={rapport.totalProduits} /></p><p className="kpi-note">Crédits des comptes de classe 7</p></article>
+              <article className="kpi"><span className="controleur-rapport-icone"><Icone nom="balance" taille={18} /></span><p className="kpi-libelle">Résultat analytique</p><p className="kpi-valeur"><Amount value={Number(rapport.totalProduits) - Number(rapport.totalCharges)} /></p><p className="kpi-note">Produits moins charges</p></article>
             </div>
             <div className="grille-tdb">
-              <article className="carte">
-                <header className="carte-entete"><h2>Activité mensuelle</h2><span className="texte-secondaire">MAD</span></header>
+              <article className="carte controleur-graphique rapport-graphique">
+                <header className="carte-entete rapport-graphique-entete">
+                  <div><span className="controleur-sur-titre">TENDANCE ANNUELLE</span><h2>Charges et produits par mois</h2></div>
+                  <span className="rapport-unite">MAD</span>
+                </header>
                 <div className="graphe-barres graphe-rapport" role="img" aria-label={`Charges et produits mensuels en ${annee}`}>
-                  {rapport.evolution.map((mois) => <div key={mois.mois} className="graphe-colonne" title={`${mois.mois} : charges ${montant(mois.charges)}, produits ${montant(mois.produits)}`}><span className="graphe-barre" style={{ '--h': `${Math.max(Number(mois.charges) ? 5 : 2, Number(mois.charges) / valeurMax * 100)}%` }} /><span className="graphe-barre graphe-barre-secondaire" style={{ '--h': `${Math.max(Number(mois.produits) ? 5 : 2, Number(mois.produits) / valeurMax * 100)}%` }} /><span className="graphe-jour">{mois.mois.slice(5)}</span></div>)}
+                  {rapport.evolution.map((mois) => {
+                    const numeroMois = Number(mois.mois.slice(5));
+                    const libelleMois = MOIS_COURTS[numeroMois - 1] || mois.mois.slice(5);
+                    const charges = Number(mois.charges) || 0;
+                    const produits = Number(mois.produits) || 0;
+                    return (
+                      <div key={mois.mois} className="graphe-colonne rapport-mois" title={`${libelleMois} : charges ${montant(charges)}, produits ${montant(produits)}`}>
+                        <span className="graphe-barre rapport-barre-charge" style={{ '--h': `${charges / valeurMax * 100}%` }} />
+                        <span className="graphe-barre graphe-barre-secondaire rapport-barre-produit" style={{ '--h': `${produits / valeurMax * 100}%` }} />
+                        <span className="graphe-jour">{libelleMois}</span>
+                      </div>
+                    );
+                  })}
                 </div>
-                <p className="texte-secondaire"><span className="legende-point" /> Charges <span className="legende-point legende-point-secondaire" /> Produits</p>
+                <div className="rapport-legende">
+                  <span><i className="charges" /> Charges</span>
+                  <span><i className="produits" /> Produits</span>
+                </div>
               </article>
-              <article className="carte">
-                <header className="carte-entete"><h2>Réel par centre et budget</h2></header>
+              <article className="carte controleur-graphique rapport-tableau">
+                <header className="carte-entete rapport-graphique-entete">
+                  <div><span className="controleur-sur-titre">ANALYSE PAR UNITÉ</span><h2>Réel par centre et budget</h2></div>
+                  <span className="rapport-unite">MAD</span>
+                </header>
                 <DataTable columns={colonnesCentres} rows={rapport.centres} rowKey="centreId" storageKey="rapports-analytiques" empty="Aucun budget défini pour cet exercice." />
               </article>
             </div>

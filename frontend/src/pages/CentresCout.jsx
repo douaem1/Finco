@@ -119,6 +119,14 @@ export default function CentresCout() {
 
   const filtre = recherche.trim().toLowerCase();
   const centresVisibles = useMemo(() => centres.filter((centre) => !filtre || centre.code.toLowerCase().includes(filtre) || centre.libelle.toLowerCase().includes(filtre)), [centres, filtre]);
+  const centresPrincipaux = useMemo(() => centres.filter((centre) => centre.principal).length, [centres]);
+  const centresAuxiliaires = centres.length - centresPrincipaux;
+  const partPrincipaux = centres.length > 0 ? Math.round((centresPrincipaux / centres.length) * 100) : 0;
+  const partAuxiliaires = 100 - partPrincipaux;
+  const poidsRepartition = useMemo(
+    () => centres.filter((centre) => centre.principal).reduce((total, centre) => total + Number(centre.cleRepartition || 0), 0),
+    [centres],
+  );
   const columns = useMemo(() => [
     {
       key: 'code',
@@ -151,9 +159,48 @@ export default function CentresCout() {
   ], [estControleur]);
 
   return (
-    <section className="pile-large">
+    <section className="pile-large module-controleur module-centres">
       <PageHeader title="Centres de coûts" description="Contrôle de gestion : unités organisationnelles pour l'imputation analytique." actions={estControleur && <Button onClick={ouvrirCreation}><Icone nom="plus" taille={18} /> Nouveau centre de coûts</Button>} />
-      <AsyncState loading={chargement} error={erreur} onRetry={chargerCentres} empty={centres.length === 0} emptyTitle="Aucun centre de coûts configuré." emptyDescription="Définissez vos centres principaux et auxiliaires pour affecter les charges." emptyAction={estControleur && <Button onClick={ouvrirCreation}>Créer le premier centre</Button>}>
+      <AsyncState loading={chargement} error={erreur} onRetry={chargerCentres} empty={centres.length === 0} emptyTitle="Aucun centre de coûts configuré." emptyDescription="Définissez vos centres principaux et auxiliaires pour affecter les charges." emptyAction={estControleur && <Button onClick={ouvrirCreation}><Icone nom="plus" taille={18} /> Créer le premier centre</Button>}>
+        {centres.length > 0 && (
+          <>
+            <div className="controleur-metrics">
+              <article className="controleur-metric">
+                <span className="controleur-metric-icon"><Icone nom="centres" taille={19} /></span>
+                <div><small>Centres configurés</small><strong>{centres.length}</strong></div>
+              </article>
+              <article className="controleur-metric accent">
+                <span className="controleur-metric-icon"><Icone nom="balance" taille={19} /></span>
+                <div><small>Centres principaux</small><strong>{centresPrincipaux}</strong></div>
+              </article>
+              <article className="controleur-metric soft">
+                <span className="controleur-metric-icon"><Icone nom="repartition" taille={19} /></span>
+                <div><small>Centres auxiliaires</small><strong>{centresAuxiliaires}</strong></div>
+              </article>
+              <article className="controleur-metric">
+                <span className="controleur-metric-icon"><Icone nom="rapport" taille={19} /></span>
+                <div>
+                  <small>Poids de répartition cumulé</small>
+                  <strong>{poidsRepartition.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</strong>
+                </div>
+              </article>
+            </div>
+            <article className="controleur-graphique centres-graphique">
+              <header className="controleur-graphique-entete">
+                <div><span className="controleur-sur-titre">STRUCTURE ANALYTIQUE</span><h2>Répartition des centres</h2></div>
+                <span className="controleur-graphique-total">{centres.length} au total</span>
+              </header>
+              <div className="centres-repartition-barre" role="img" aria-label={`${centresPrincipaux} centres principaux et ${centresAuxiliaires} centres auxiliaires`}>
+                <span className="principaux" style={{ width: `${partPrincipaux}%` }} />
+                <span className="auxiliaires" style={{ width: `${partAuxiliaires}%` }} />
+              </div>
+              <div className="centres-repartition-legende">
+                <span><i className="principal" /> Principaux <strong>{centresPrincipaux}</strong></span>
+                <span><i className="auxiliaire" /> Auxiliaires <strong>{centresAuxiliaires}</strong></span>
+              </div>
+            </article>
+          </>
+        )}
         <div className="panneau pile">
           <SearchToolbar value={recherche} onChange={setRecherche} placeholder="Rechercher par code ou libellé…" resultCount={`${centresVisibles.length} centre${centresVisibles.length > 1 ? 's' : ''}`} actions={<><BasculeDensite /><MenuColonnes storageKey="centres-cout" colonnes={columns} /></>} />
           <DataTable columns={columns} rows={centresVisibles} storageKey="centres-cout" empty="Aucun centre de coûts ne correspond à cette recherche." />

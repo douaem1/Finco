@@ -224,6 +224,7 @@ export default function DashboardShell({ role, title, intro, kpiConfig, links = 
   const [filtres, setFiltres] = useState({});
   const { donnees, chargement, erreur, actualiseLe, actualiser } = useDashboard(role, filtres);
   const monthly = donnees?.monthly || [];
+  const centres = donnees?.centres || [];
   const isControleur = role === 'CONTROLEUR';
   const isAdmin = role === 'ADMIN';
   const statuses = donnees?.invoiceStatuses || {};
@@ -308,8 +309,51 @@ export default function DashboardShell({ role, title, intro, kpiConfig, links = 
               </div>
             </nav>
           )}
-          {isControleur && <div className="dashboard-centre-list">{(donnees.centres || []).map((centre) => <Link className="dashboard-centre-row" key={centre.id} to={`/centres-cout`}><span><b>{centre.code}</b> {centre.label}</span><span>{formatMAD(centre.actual)} / {formatMAD(centre.budget)} MAD</span><strong className={centre.variance > 0 ? 'trend-defavorable' : 'trend-favorable'}>{formatPct(centre.consumptionPct)}%</strong></Link>)}</div>}
-          {links.length > 0 && !isAdmin && <nav className="dashboard-quick-links" aria-label="Accès rapides">{links.map((link) => <Link className="btn btn-secondaire" to={link.to} key={link.to}>{link.label}</Link>)}</nav>}
+          {isControleur && (
+            <nav className="dashboard-controleur-quicklinks carte" aria-label="Outils de contrôle de gestion">
+              <header>
+                <div>
+                  <h2>Outils de pilotage</h2>
+                  <p className="texte-secondaire">Accédez rapidement aux principaux espaces de gestion.</p>
+                </div>
+              </header>
+              <div className="dashboard-controleur-link-list">
+                {links.map((link) => (
+                  <Link className="dashboard-controleur-link" to={link.to} key={link.to}>
+                    <span className="dashboard-controleur-link-icon"><Icone nom={link.icon} taille={19} /></span>
+                    <span className="dashboard-controleur-link-copy">
+                      <strong>{link.label}</strong>
+                      <small>{link.description}</small>
+                    </span>
+                    <Icone nom="fleche" taille={17} className="dashboard-controleur-link-arrow" />
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          )}
+          {isControleur && (
+            <section className="dashboard-centres-panel carte" aria-label="Situation par centre de coûts">
+              <header className="dashboard-centres-header">
+                <div>
+                  <h2>Suivi des centres de coûts</h2>
+                  <p className="texte-secondaire">{centres.length} centre{centres.length > 1 ? 's' : ''} suivi{centres.length > 1 ? 's' : ''}</p>
+                </div>
+                <Link to="/centres-cout">Tous les centres <Icone nom="fleche" taille={16} /></Link>
+              </header>
+              {centres.length > 0 ? (
+                <div className="dashboard-centre-list">
+                  {centres.map((centre) => (
+                    <Link className="dashboard-centre-row" key={centre.id} to="/centres-cout">
+                      <span><b>{centre.code}</b> {centre.label}</span>
+                      <span>{formatMAD(centre.actual)} / {formatMAD(centre.budget)} MAD</span>
+                      <strong className={centre.variance > 0 ? 'trend-defavorable' : 'trend-favorable'}>{formatPct(centre.consumptionPct)}%</strong>
+                    </Link>
+                  ))}
+                </div>
+              ) : <p className="dashboard-centres-empty">Aucun centre de coûts disponible pour cette période.</p>}
+            </section>
+          )}
+          {links.length > 0 && !isAdmin && !isControleur && <nav className="dashboard-quick-links" aria-label="Accès rapides">{links.map((link) => <Link className="btn btn-secondaire" to={link.to} key={link.to}>{link.label}</Link>)}</nav>}
           {children}
         </>
       )}

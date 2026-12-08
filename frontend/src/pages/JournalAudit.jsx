@@ -319,7 +319,7 @@ export default function JournalAudit() {
     : 0;
 
   const menuExport = (
-    <ExportMenu options={[
+    <ExportMenu className="admin-export" options={[
       { format: 'pdf', endpoint: '/admin/audit/export/pdf', params: parametres },
       { format: 'csv', endpoint: '/admin/audit/export/csv', params: parametres },
     ]} />
